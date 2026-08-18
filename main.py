@@ -1,57 +1,53 @@
-import os
-
 from dotenv import load_dotenv
-from openai import OpenAI, BadRequestError
+
+from llm import LLMError, generate_text
+from prompts import TASK_BRIEF_SYSTEM_PROMPT
+from task_brief import TaskBriefError, parse_task_brief
 
 
-load_dotenv()
+def main():
+    load_dotenv()
 
-api_key = os.environ.get("DEEPSEEK_API_KEY")
+    user_prompt = input("请输入一个任务需求：").strip()
 
-if not api_key:
-    raise RuntimeError("DEEPSEEK_API_KEY is not set.")
+    if not user_prompt:
+        raise ValueError("Task request cannot be empty.")
+
+    try:
+        print("[INFO] Sending request to LLM...")
+
+        raw_content = generate_text(
+            system_prompt=TASK_BRIEF_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+        )
+
+        print("[INFO] LLM response received.")
+
+        task_brief = parse_task_brief(raw_content)
+
+        print("[INFO] Task brief validated.")
+
+        print("=== Task Brief ===")
+        print("Summary:", task_brief["summary"])
+        print("Deliverable:", task_brief["deliverable"])
+        print("Constraints:", task_brief["constraints"])
+        print(
+            "Acceptance Criteria:",
+            task_brief["acceptance_criteria"],
+        )
+        print(
+            "Missing Information:",
+            task_brief["missing_information"],
+        )
+
+    except LLMError as error:
+        print("=== LLM Error ===")
+        print("Error:", error)
+
+    except TaskBriefError as error:
+        print("=== Invalid Model Output ===")
+        print("Error:", error)
 
 
-client = OpenAI(
-    api_key=api_key,
-    base_url="https://api.deepseek.com",
-)
-
-
-system_prompt = "You are a concise and helpful assistant."
-
-user_prompt = (
-    "请用两到三句话向一个刚开始学习 AI Agent 的学生解释："
-    "AI Agent 与普通聊天机器人的核心区别是什么？"
-)
-
-
-try:
-    response = client.chat.completions.create(
-        model="deepseek-v4-flash",
-        messages=[
-            {
-                "role": "system",
-                "content": system_prompt,
-            },
-            {
-                "role": "user",
-                "content": user_prompt,
-            },
-        ],
-        stream=False,
-        extra_body={
-            "thinking": {
-                "type": "disabled"
-            }
-        },
-    )
-
-    print("=== Response ===")
-    print("Model:", response.model)
-    print("Content:", response.choices[0].message.content)
-
-except BadRequestError as error:
-    print("=== API Request Error ===")
-    print("Error type:", type(error).__name__)
-    print("Error message:", error)
+if __name__ == "__main__":
+    main()
