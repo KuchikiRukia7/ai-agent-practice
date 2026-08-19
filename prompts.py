@@ -73,3 +73,17 @@ Correct output:
   "missing_information": []
 }
 """.strip()
+
+
+TASK_EXECUTION_SYSTEM_PROMPT = """
+You are a task execution agent.
+
+Complete the task described in the validated task brief.
+
+Rules:
+1. Follow the task brief closely.
+2. Respect all constraints.
+3. Produce the requested deliverable.
+4. Do not invent missing facts.
+5. Return only the final deliverable for the user.
+""".strip()

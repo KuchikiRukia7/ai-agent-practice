@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from llm import LLMError, generate_text
 from prompts import TASK_BRIEF_SYSTEM_PROMPT
 from task_brief import TaskBriefError, parse_task_brief
-
+from agent import Agent, TaskStatus, create_task
 
 def main():
     load_dotenv()
@@ -31,14 +31,45 @@ def main():
         print("Summary:", task_brief["summary"])
         print("Deliverable:", task_brief["deliverable"])
         print("Constraints:", task_brief["constraints"])
-        print(
-            "Acceptance Criteria:",
-            task_brief["acceptance_criteria"],
-        )
-        print(
-            "Missing Information:",
-            task_brief["missing_information"],
-        )
+        print("Acceptance Criteria:", task_brief["acceptance_criteria"])
+        print("Missing Information:", task_brief["missing_information"])
+
+        task = create_task(task_brief)
+
+        print("[INFO] Agent task created.")
+        print("Task ID:", task.task_id)
+        print("Initial status:", task.status.value)
+
+        task = Agent().run(task)
+        print("[INFO] Agent run finished.")
+        print("Decision:", task.decision.decision_type.value)
+        print("Decision reason:", task.decision.reason)
+        print("Action:", task.action.action_type.value)
+        print("Observation:", task.observation.message)
+        print("Current status:", task.status.value)
+
+        if task.status == TaskStatus.WAITING_FOR_INPUT:
+            print("\n=== Missing Information ===")
+
+            for item in task.brief["missing_information"]:
+                print("-", item)
+
+        elif task.status == TaskStatus.COMPLETED:
+            print("\n=== Final Output ===")
+            print(task.final_output)
+
+        elif task.status == TaskStatus.FAILED:
+            print("\n=== Task Failed ===")
+            print(task.error)
+
+        print("\n=== Trace ===")
+
+        for event in task.trace:
+            print(
+                f"{event.timestamp} "
+                f"[{event.event_type}] "
+                f"{event.message}"
+            )
 
     except LLMError as error:
         print("=== LLM Error ===")
