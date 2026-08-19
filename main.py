@@ -4,6 +4,7 @@ from llm import LLMError, generate_text
 from prompts import TASK_BRIEF_SYSTEM_PROMPT
 from task_brief import TaskBriefError, parse_task_brief
 from agent import Agent, TaskStatus, create_task
+from tools import create_default_tool_registry
 
 def main():
     load_dotenv()
@@ -40,7 +41,13 @@ def main():
         print("Task ID:", task.task_id)
         print("Initial status:", task.status.value)
 
-        task = Agent().run(task)
+        tool_registry = create_default_tool_registry()
+
+        agent = Agent(
+            tool_registry=tool_registry,
+        )
+
+        task = agent.run(task)
         print("[INFO] Agent run finished.")
         print("Decision:", task.decision.decision_type.value)
         print("Decision reason:", task.decision.reason)
@@ -53,6 +60,16 @@ def main():
 
             for item in task.brief["missing_information"]:
                 print("-", item)
+
+        elif task.status == TaskStatus.WAITING_FOR_CONFIRMATION:
+            print("\n=== Confirmation Required ===")
+            print("The selected tool requires confirmation before execution.")
+
+            if task.action is not None:
+                print(
+                    "Tool:",
+                    task.action.payload.get("tool_name"),
+                )
 
         elif task.status == TaskStatus.COMPLETED:
             print("\n=== Final Output ===")

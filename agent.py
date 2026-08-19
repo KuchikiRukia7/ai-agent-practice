@@ -4,19 +4,23 @@ from enum import Enum
 from typing import Callable
 from uuid import uuid4
 from datetime import datetime, timezone
-
+from tools import ToolRegistry
 from llm import LLMError, generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
+from tool_selection import (
+    ToolSelectionError,
+    select_tool,
+)
 
 
 class TaskStatus(str, Enum):
     CREATED = "created"
     RUNNING = "running"
     WAITING_FOR_INPUT = "waiting_for_input"
+    WAITING_FOR_CONFIRMATION = "waiting_for_confirmation"
     READY = "ready"
     COMPLETED = "completed"
     FAILED = "failed"
-
 
 class DecisionType(str, Enum):
     WAIT_FOR_INPUT = "wait_for_input"
@@ -26,6 +30,7 @@ class DecisionType(str, Enum):
 class ActionType(str, Enum):
     REQUEST_INPUT = "request_input"
     GENERATE_RESPONSE = "generate_response"
+    CALL_TOOL = "call_tool"
 
 @dataclass
 class TraceEvent:
@@ -76,8 +81,10 @@ class Agent:
     def __init__(
         self,
         text_generator: Callable[[str, str], str] = generate_text,
+        tool_registry: ToolRegistry | None = None,
     ):
         self.text_generator = text_generator
+        self.tool_registry = tool_registry
 
     def record_trace(
         self,
@@ -91,6 +98,77 @@ class Agent:
                 message=message,
             )
         )
+
+    def run_action(
+        self,
+        task: AgentTask,
+        action: AgentAction,
+    ) -> AgentTask:
+        task.status = TaskStatus.RUNNING
+        task.action = action
+
+        self.record_trace(
+            task,
+            "action_selected",
+            action.action_type.value,
+        )
+
+        task.observation = self.execute_action(
+            task,
+            action,
+        )
+
+
+        self.record_trace(
+            task,
+            "observation_received",
+            task.observation.message,
+        )
+
+        if task.status == TaskStatus.WAITING_FOR_CONFIRMATION:
+            self.record_trace(
+                task,
+                "task_waiting_for_confirmation",
+                "Task requires confirmation before tool execution.",
+            )
+
+            return task
+
+        if not task.observation.ok:
+            task.status = TaskStatus.FAILED
+            task.error = task.observation.data or task.observation.message
+
+            self.record_trace(
+                task,
+                "task_failed",
+                task.error,
+            )
+
+            return task
+
+        if action.action_type == ActionType.CALL_TOOL:
+            task.final_output = task.observation.data
+
+        if self.check_completion(task):
+            task.status = TaskStatus.COMPLETED
+
+            self.record_trace(
+                task,
+                "task_completed",
+                "Task passed the current completion check.",
+            )
+
+        else:
+            task.status = TaskStatus.FAILED
+            task.error = "Task execution produced no final output."
+
+            self.record_trace(
+                task,
+                "task_failed",
+                task.error,
+            )
+
+        return task
 
     def decide(self, task: AgentTask) -> AgentDecision:
         if task.brief["missing_information"]:
@@ -113,17 +191,36 @@ class Agent:
             return AgentAction(
                 action_type=ActionType.REQUEST_INPUT,
                 payload={
-                    "missing_information": task.brief[
-                        "missing_information"
-                    ]
+                    "missing_information":
+                        task.brief["missing_information"]
+                },
+            )
+
+        if self.tool_registry is None:
+            return AgentAction(
+                action_type=ActionType.GENERATE_RESPONSE,
+                payload={},
+            )
+
+        selection = select_tool(
+            task.brief,
+            self.tool_registry.list_tools(),
+            self.text_generator,
+        )
+
+        if selection.action == "call_tool":
+            return AgentAction(
+                action_type=ActionType.CALL_TOOL,
+                payload={
+                    "tool_name": selection.tool_name,
+                    "arguments": selection.arguments,
+                    "confirmed": False,
                 },
             )
 
         return AgentAction(
             action_type=ActionType.GENERATE_RESPONSE,
-            payload={
-                "brief": task.brief,
-            },
+            payload={},
         )
 
     def execute_action(
@@ -140,6 +237,61 @@ class Agent:
                     "Task paused because required "
                     "information is missing."
                 ),
+            )
+        if action.action_type == ActionType.CALL_TOOL:
+            if self.tool_registry is None:
+                return AgentObservation(
+                    ok=False,
+                    message="Tool execution failed because no tool registry is configured.",
+                )
+
+            tool_name = action.payload["tool_name"]
+            arguments = action.payload["arguments"]
+
+            tool = self.tool_registry.get(tool_name)
+
+            if tool is None:
+                return AgentObservation(
+                    ok=False,
+                    message="Tool execution failed.",
+                    data=f"Unknown tool: {tool_name}",
+                )
+
+            confirmed = action.payload.get(
+                "confirmed",
+                False,
+            )
+
+            if (
+                tool.requires_confirmation
+                and not confirmed
+            ):
+                task.status = (
+                    TaskStatus.WAITING_FOR_CONFIRMATION
+                )
+
+                return AgentObservation(
+                    ok=False,
+                    message="Tool execution requires confirmation.",
+                    data=tool_name,
+                )
+
+            result = self.tool_registry.call(
+                tool_name,
+                arguments,
+            )
+
+            if not result.ok:
+                return AgentObservation(
+                    ok=False,
+                    message="Tool execution failed.",
+                    data=result.error,
+                )
+
+            return AgentObservation(
+                ok=True,
+                message="Tool execution succeeded.",
+                data=str(result.data),
             )
 
         task.status = TaskStatus.READY
@@ -186,24 +338,24 @@ class Agent:
             task.decision.decision_type.value,
         )
 
-        task.action = self.select_action(
-            task,
-            task.decision,
-        )
-
-        self.record_trace(
-            task,
-            "action_selected",
-            task.action.action_type.value,
-        )
-
         try:
+            task.action = self.select_action(
+                task,
+                task.decision,
+            )
+
+            self.record_trace(
+                task,
+                "action_selected",
+                task.action.action_type.value,
+            )
+
             task.observation = self.execute_action(
                 task,
                 task.action,
             )
 
-        except LLMError as error:
+        except (LLMError, ToolSelectionError) as error:
             task.status = TaskStatus.FAILED
             task.error = str(error)
 
@@ -226,11 +378,26 @@ class Agent:
             task.observation.message,
         )
 
+        if (
+            task.action.action_type == ActionType.CALL_TOOL
+            and task.observation.ok
+        ):
+            task.final_output = task.observation.data
+
         if task.status == TaskStatus.WAITING_FOR_INPUT:
             self.record_trace(
                 task,
                 "task_waiting_for_input",
                 "Task requires additional information.",
+            )
+
+            return task
+
+        if task.status == TaskStatus.WAITING_FOR_CONFIRMATION:
+            self.record_trace(
+                task,
+                "task_waiting_for_confirmation",
+                "Task requires confirmation before tool execution.",
             )
 
             return task

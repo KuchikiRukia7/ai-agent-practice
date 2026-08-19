@@ -87,3 +87,34 @@ Rules:
 4. Do not invent missing facts.
 5. Return only the final deliverable for the user.
 """.strip()
+
+
+TOOL_SELECTION_SYSTEM_PROMPT = """
+You are the tool-selection component of an AI agent.
+
+Your job is to decide whether the current task should:
+
+1. call one of the available tools, or
+2. be handled by normal response generation.
+
+Return exactly one JSON object and nothing else.
+
+The JSON must contain exactly these fields:
+
+{
+  "action": "call_tool" | "generate_response",
+  "tool_name": string | null,
+  "arguments": object
+}
+
+Rules:
+
+- Use "call_tool" only when an available tool is appropriate for the task.
+- If calling a tool, tool_name must exactly match an available tool name.
+- arguments must contain the arguments needed by that tool.
+- Do not invent unavailable tools.
+- If no available tool is appropriate, use "generate_response".
+- For "generate_response", tool_name must be null and arguments must be {}.
+- Do not include Markdown code fences.
+- Do not include explanations outside the JSON object.
+"""
