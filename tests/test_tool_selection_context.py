@@ -25,16 +25,19 @@ def test_build_tool_selection_context():
         "summary": "Calculate numbers",
     }
 
-    context = ContextBuilder().build_tool_selection_context(
+    snapshot = ContextBuilder().build_tool_selection_context(
+        "task-1",
         brief,
         tools,
     )
 
-    assert context["task_brief"] == brief
+    assert snapshot.task_id == "task-1"
+    assert snapshot.context_type == "tool_selection"
+    assert snapshot.data["task_brief"] == brief
 
-    assert len(context["available_tools"]) == 1
+    assert len(snapshot.data["available_tools"]) == 1
 
     assert (
-        context["available_tools"][0]["name"]
+        snapshot.data["available_tools"][0]["name"]
         == "add_numbers"
     )

@@ -1,4 +1,5 @@
 from agent import Agent, create_task
+from agent_context import ContextSnapshot
 from tools import ToolRegistry
 
 
@@ -15,23 +16,33 @@ def make_brief() -> dict:
 class FakeContextBuilder:
     def build_execution_context(
         self,
+        task_id,
         task_brief,
     ):
-        return {
-            "task_brief": task_brief,
-        }
+        return ContextSnapshot(
+            task_id=task_id,
+            context_type="execution",
+            data={
+                "task_brief": task_brief,
+            },
+        )
 
     def build_tool_selection_context(
         self,
+        task_id,
         task_brief,
         tools,
     ):
-        return {
-            "task_brief": {
-                "summary": "ContextBuilder summary"
+        return ContextSnapshot(
+            task_id=task_id,
+            context_type="tool_selection",
+            data={
+                "task_brief": {
+                    "summary": "ContextBuilder summary"
+                },
+                "available_tools": [],
             },
-            "available_tools": [],
-        }
+        )
 
 
 def fake_text_generator(system_prompt, user_prompt):

@@ -1,4 +1,5 @@
 from agent import Agent, create_task
+from agent_context import ContextSnapshot
 
 
 def make_brief():
@@ -14,13 +15,18 @@ def make_brief():
 class FakeContextBuilder:
     def build_execution_context(
         self,
+        task_id,
         task_brief,
     ):
-        return {
-            "task_brief": {
-                "summary": "ContextBuilder summary"
-            }
-        }
+        return ContextSnapshot(
+            task_id=task_id,
+            context_type="execution",
+            data={
+                "task_brief": {
+                    "summary": "ContextBuilder summary"
+                }
+            },
+        )
 
 
 def fake_text_generator(

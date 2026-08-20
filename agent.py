@@ -283,6 +283,7 @@ class Agent:
             )
 
         selection = select_tool(
+            task.task_id,
             task.context.task_brief,
             self.tool_registry.list_tools(),
             self.text_generator,
@@ -377,14 +378,15 @@ class Agent:
 
         task.status = TaskStatus.READY
 
-        execution_context = (
+        execution_snapshot = (
             self.context_builder.build_execution_context(
+                task.task_id,
                 task.context.task_brief
             )
         )
 
         execution_prompt = json.dumps(
-            execution_context,
+            execution_snapshot.data,
             ensure_ascii=False,
             indent=2,
         )

@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Any
 from tools import Tool
 from collections.abc import Callable
-
 from context_builder import ContextBuilder
 from prompts import TOOL_SELECTION_SYSTEM_PROMPT
 
@@ -118,6 +117,7 @@ def validate_tool_exists(
         )
 
 def select_tool(
+    task_id: str,
     task_brief: dict,
     tools: list[Tool],
     text_generator: Callable[[str, str], str],
@@ -126,13 +126,16 @@ def select_tool(
     if context_builder is None:
         context_builder = ContextBuilder()
 
-    context = context_builder.build_tool_selection_context(
-        task_brief,
-        tools,
+    selection_snapshot = (
+        context_builder.build_tool_selection_context(
+            task_id,
+            task_brief,
+            tools,
+        )
     )
 
     user_prompt = build_tool_selection_user_prompt(
-        context,
+        selection_snapshot.data,
     )
 
     raw_text = text_generator(

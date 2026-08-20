@@ -156,6 +156,7 @@ def test_select_tool_uses_text_generator_and_parses_result():
     }
 
     selection = select_tool(
+        "task-1",
         task_brief,
         tools,
         fake_text_generator,
@@ -210,6 +211,7 @@ def test_select_tool_can_choose_generate_response():
     }
 
     selection = select_tool(
+        "task-1",
         task_brief,
         tools,
         fake_text_generator,
@@ -267,6 +269,7 @@ def test_select_tool_rejects_unavailable_tool():
         match="Unknown selected tool",
     ):
         select_tool(
+            "task-1",
             task_brief,
             tools,
             fake_text_generator,
