@@ -5,9 +5,11 @@ from typing import Any, Callable
 from uuid import uuid4
 from datetime import datetime, timezone
 from agent_context import AgentContext
+from context_builder import ContextBuilder
 from tools import ToolRegistry
 from llm import LLMError, generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
+
 from tool_selection import (
     ToolSelectionError,
     select_tool,
@@ -152,9 +154,15 @@ class Agent:
         self,
         text_generator: Callable[[str, str], str] = generate_text,
         tool_registry: ToolRegistry | None = None,
+        context_builder: ContextBuilder | None = None,
     ):
         self.text_generator = text_generator
         self.tool_registry = tool_registry
+        self.context_builder = (
+            context_builder
+            if context_builder is not None
+            else ContextBuilder()
+        )
 
     def record_trace(
         self,
@@ -368,8 +376,14 @@ class Agent:
 
         task.status = TaskStatus.READY
 
+        execution_context = (
+            self.context_builder.build_execution_context(
+                task.context.task_brief
+            )
+        )
+
         execution_prompt = json.dumps(
-            task.context.task_brief,
+            execution_context,
             ensure_ascii=False,
             indent=2,
         )
