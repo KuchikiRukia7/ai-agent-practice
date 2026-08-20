@@ -11,3 +11,19 @@ class ContextBuilder:
         return {
             "task_brief": task_brief,
         }
+
+    def build_tool_selection_context(
+        self,
+        task_brief: dict[str, Any],
+        tools: list[Any],
+    ) -> dict[str, Any]:
+
+        available_tools = [
+            tool.to_schema()
+            for tool in tools
+        ]
+
+        return {
+            "task_brief": task_brief,
+            "available_tools": available_tools,
+        }

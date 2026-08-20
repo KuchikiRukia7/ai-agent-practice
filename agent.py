@@ -283,9 +283,10 @@ class Agent:
             )
 
         selection = select_tool(
-            task.brief,
+            task.context.task_brief,
             self.tool_registry.list_tools(),
             self.text_generator,
+            context_builder=self.context_builder,
         )
 
         if selection.action == "call_tool":

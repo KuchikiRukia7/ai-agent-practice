@@ -1,0 +1,62 @@
+from agent import Agent, create_task
+from tools import ToolRegistry
+
+
+def make_brief() -> dict:
+    return {
+        "summary": "Original summary",
+        "deliverable": "Original output",
+        "constraints": [],
+        "acceptance_criteria": [],
+        "missing_information": [],
+    }
+
+
+class FakeContextBuilder:
+    def build_execution_context(
+        self,
+        task_brief,
+    ):
+        return {
+            "task_brief": task_brief,
+        }
+
+    def build_tool_selection_context(
+        self,
+        task_brief,
+        tools,
+    ):
+        return {
+            "task_brief": {
+                "summary": "ContextBuilder summary"
+            },
+            "available_tools": [],
+        }
+
+
+def fake_text_generator(system_prompt, user_prompt):
+    if "tool-selection component" in system_prompt:
+        assert "ContextBuilder summary" in user_prompt
+        return """
+        {
+            "action": "generate_response",
+            "tool_name": null,
+            "arguments": {}
+        }
+        """
+
+    return "Generated result"
+
+
+def test_agent_passes_context_builder_to_tool_selection():
+    task = create_task(make_brief())
+
+    agent = Agent(
+        text_generator=fake_text_generator,
+        tool_registry=ToolRegistry(),
+        context_builder=FakeContextBuilder(),
+    )
+
+    result = agent.run(task)
+
+    assert result.final_output == "Generated result"

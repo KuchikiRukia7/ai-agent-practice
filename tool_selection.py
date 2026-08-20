@@ -4,6 +4,7 @@ from typing import Any
 from tools import Tool
 from collections.abc import Callable
 
+from context_builder import ContextBuilder
 from prompts import TOOL_SELECTION_SYSTEM_PROMPT
 
 class ToolSelectionError(Exception):
@@ -91,19 +92,10 @@ def parse_tool_selection(raw_text: str) -> ToolSelection:
     )
 
 def build_tool_selection_user_prompt(
-    task_brief: dict,
-    tools: list[Tool],
+    context: dict[str, Any],
 ) -> str:
-    available_tools = [
-        tool.to_schema()
-        for tool in tools
-    ]
-
     return json.dumps(
-        {
-            "task_brief": task_brief,
-            "available_tools": available_tools,
-        },
+        context,
         ensure_ascii=False,
         indent=2,
     )
@@ -129,10 +121,18 @@ def select_tool(
     task_brief: dict,
     tools: list[Tool],
     text_generator: Callable[[str, str], str],
+    context_builder: ContextBuilder | None = None,
 ) -> ToolSelection:
-    user_prompt = build_tool_selection_user_prompt(
+    if context_builder is None:
+        context_builder = ContextBuilder()
+
+    context = context_builder.build_tool_selection_context(
         task_brief,
         tools,
+    )
+
+    user_prompt = build_tool_selection_user_prompt(
+        context,
     )
 
     raw_text = text_generator(
