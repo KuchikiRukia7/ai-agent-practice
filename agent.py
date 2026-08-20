@@ -1,9 +1,10 @@
 import json
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable
+from typing import Any, Callable
 from uuid import uuid4
 from datetime import datetime, timezone
+from agent_context import AgentContext
 from tools import ToolRegistry
 from llm import LLMError, generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
@@ -58,9 +59,9 @@ class AgentObservation:
 
 
 @dataclass
-class AgentTask:
-    task_id: str
-    brief: dict
+class AgentState:
+    """Mutable facts produced during one task lifecycle."""
+
     status: TaskStatus = TaskStatus.CREATED
     error: str | None = None
     decision: AgentDecision | None = None
@@ -70,10 +71,79 @@ class AgentTask:
     trace: list[TraceEvent] = field(default_factory=list)
 
 
+@dataclass
+class AgentTask:
+    """Task identity plus its Context and mutable State."""
+
+    task_id: str
+    context: AgentContext
+    state: AgentState = field(default_factory=AgentState)
+
+    @property
+    def brief(self) -> dict[str, Any]:
+        return self.context.task_brief
+
+    @property
+    def status(self) -> TaskStatus:
+        return self.state.status
+
+    @status.setter
+    def status(self, value: TaskStatus) -> None:
+        self.state.status = value
+
+    @property
+    def error(self) -> str | None:
+        return self.state.error
+
+    @error.setter
+    def error(self, value: str | None) -> None:
+        self.state.error = value
+
+    @property
+    def decision(self) -> AgentDecision | None:
+        return self.state.decision
+
+    @decision.setter
+    def decision(self, value: AgentDecision | None) -> None:
+        self.state.decision = value
+
+    @property
+    def action(self) -> AgentAction | None:
+        return self.state.action
+
+    @action.setter
+    def action(self, value: AgentAction | None) -> None:
+        self.state.action = value
+
+    @property
+    def observation(self) -> AgentObservation | None:
+        return self.state.observation
+
+    @observation.setter
+    def observation(self, value: AgentObservation | None) -> None:
+        self.state.observation = value
+
+    @property
+    def final_output(self) -> str | None:
+        return self.state.final_output
+
+    @final_output.setter
+    def final_output(self, value: str | None) -> None:
+        self.state.final_output = value
+
+    @property
+    def trace(self) -> list[TraceEvent]:
+        return self.state.trace
+
+    @trace.setter
+    def trace(self, value: list[TraceEvent]) -> None:
+        self.state.trace = value
+
+
 def create_task(brief: dict) -> AgentTask:
     return AgentTask(
         task_id=uuid4().hex,
-        brief=brief,
+        context=AgentContext(task_brief=brief),
     )
 
 
@@ -171,7 +241,7 @@ class Agent:
         return task
 
     def decide(self, task: AgentTask) -> AgentDecision:
-        if task.brief["missing_information"]:
+        if task.context.task_brief["missing_information"]:
             return AgentDecision(
                 decision_type=DecisionType.WAIT_FOR_INPUT,
                 reason="The task is missing required information.",
@@ -192,7 +262,9 @@ class Agent:
                 action_type=ActionType.REQUEST_INPUT,
                 payload={
                     "missing_information":
-                        task.brief["missing_information"]
+                        task.context.task_brief[
+                            "missing_information"
+                        ]
                 },
             )
 
@@ -297,7 +369,7 @@ class Agent:
         task.status = TaskStatus.READY
 
         execution_prompt = json.dumps(
-            task.brief,
+            task.context.task_brief,
             ensure_ascii=False,
             indent=2,
         )

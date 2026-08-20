@@ -58,7 +58,9 @@ def main():
         if task.status == TaskStatus.WAITING_FOR_INPUT:
             print("\n=== Missing Information ===")
 
-            for item in task.brief["missing_information"]:
+            for item in task.context.task_brief[
+                "missing_information"
+            ]:
                 print("-", item)
 
         elif task.status == TaskStatus.WAITING_FOR_CONFIRMATION:
