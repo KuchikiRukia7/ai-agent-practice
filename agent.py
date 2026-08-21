@@ -544,6 +544,25 @@ class Agent:
 
         return memory_context
 
+    def save_memory_from_input(
+        self,
+        user_input: str
+    ) -> bool:
+        """
+        Try to save useful user information into memory.
+        """
+
+        if self.memory_manager is None:
+            return False
+
+
+        return self.memory_manager.remember(
+            key="user_information",
+            value=user_input,
+            memory_type="fact",
+            source="user",
+        )    
+
 
 def create_trace_event(
     event_type: str,
@@ -567,3 +586,5 @@ def record_trace(
             message=message,
         )
     )
+
+
