@@ -1,5 +1,5 @@
-from agent import Agent
 from planner import Planner
+from runtime import AgentRuntime
 from task_brief import TaskBrief
 
 
@@ -9,8 +9,10 @@ def test_agent_creates_plan():
     planner = Planner()
 
 
-    agent = Agent(
-        planner=planner
+    runtime = AgentRuntime(
+        agent=None,
+        planner=planner,
+        executor=None,
     )
 
 
@@ -19,7 +21,7 @@ def test_agent_creates_plan():
     )
 
 
-    plan = agent.create_plan(
+    plan = runtime.create_plan(
         task
     )
 

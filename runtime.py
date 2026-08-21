@@ -1,21 +1,35 @@
-from agent import TaskStatus, create_trace_event
+from typing import Any
+
+from agent import (
+    ActionType,
+    AgentAction,
+    AgentObservation,
+    AgentTask,
+    TaskStatus,
+    create_trace_event,
+)
+from context_builder import ContextBuilder
 
 
 class AgentRuntime:
 
     def __init__(
         self,
-        agent,
-        planner,
-        executor,
-        memory_manager=None,
-        context_builder=None,
-    ):
+        agent: Any,
+        planner: Any,
+        executor: Any,
+        memory_manager: Any = None,
+        context_builder: Any = None,
+    ) -> None:
         self.agent = agent
         self.planner = planner
         self.executor = executor
         self.memory_manager = memory_manager
-        self.context_builder = context_builder
+        self.context_builder = (
+            context_builder
+            if context_builder is not None
+            else ContextBuilder()
+        )
 
     def create_plan(self, task):
         """Create a plan through the injected Planner."""
@@ -46,6 +60,88 @@ class AgentRuntime:
 
         raise AttributeError(
             "Executor must provide execute_plan() or execute()."
+        )
+
+    def load_memory_context(self) -> dict:
+        """Load the Runtime's memory context before agent decision-making."""
+        if self.memory_manager is None:
+            return {}
+
+        language_memory = self.memory_manager.retrieve("language")
+
+        if language_memory is None:
+            return {}
+
+        return {"language": language_memory.value}
+
+    def save_memory_from_input(self, user_input: str):
+        """Save user information through the Runtime-owned MemoryManager.
+
+        The repository's production MemoryManager accepts structured memory
+        fields. The fallback keeps this migration step compatible with the
+        smaller ``remember(value)`` fakes used by transitional tests.
+        """
+        if self.memory_manager is None:
+            return None
+
+        remember = getattr(self.memory_manager, "remember", None)
+        if not callable(remember):
+            raise AttributeError(
+                "MemoryManager must provide remember()."
+            )
+
+        try:
+            return remember(
+                key="user_information",
+                value=user_input,
+                memory_type="fact",
+                source="user",
+            )
+        except TypeError as structured_error:
+            try:
+                return remember(user_input)
+            except TypeError:
+                raise structured_error
+
+    def build_context(self, task):
+        """
+        Build execution context through ContextBuilder.
+        """
+
+        if not hasattr(task, "context"):
+            return None
+
+        return self.context_builder.build_execution_context(
+            task.task_id,
+            task.context,
+        )
+
+    def build_tool_selection_context(self, task: AgentTask) -> Any | None:
+        """Build tool-selection context before Agent chooses an action."""
+        if not hasattr(task, "context"):
+            return None
+
+        list_tools = getattr(self.executor, "list_tools", None)
+        if not callable(list_tools):
+            return None
+
+        has_available_tools = getattr(
+            self.executor,
+            "has_available_tools",
+            None,
+        )
+        if callable(has_available_tools) and not has_available_tools():
+            return None
+
+        if not callable(has_available_tools):
+            return None
+
+        tools = list_tools()
+
+        return self.context_builder.build_tool_selection_context(
+            task.task_id,
+            task.context.task_brief,
+            tools,
         )
 
     def record_trace(
@@ -103,13 +199,200 @@ class AgentRuntime:
             error,
         )
 
+    def execute_action(
+        self,
+        task: AgentTask,
+        action: AgentAction,
+    ) -> AgentObservation:
+        """Execute a selected action through the Runtime-owned Executor."""
+        if action.action_type == ActionType.REQUEST_INPUT:
+            task.status = TaskStatus.WAITING_FOR_INPUT
+            return AgentObservation(
+                ok=True,
+                message=(
+                    "Task paused because required information is missing."
+                ),
+            )
+
+        if action.action_type == ActionType.CALL_TOOL:
+            execute_action = getattr(
+                self.executor,
+                "execute_action",
+                None,
+            )
+            if not callable(execute_action):
+                raise AttributeError(
+                    "Executor must provide execute_action()."
+                )
+
+            observation = execute_action(action)
+
+            if observation.waiting_for_confirmation:
+                task.status = TaskStatus.WAITING_FOR_CONFIRMATION
+
+            return observation
+
+        generate_response = getattr(
+            self.agent,
+            "generate_response",
+            None,
+        )
+        if not callable(generate_response):
+            raise AttributeError(
+                "Agent must provide generate_response() for response actions."
+            )
+
+        task.status = TaskStatus.READY
+        final_output = generate_response(
+            task,
+            execution_context=getattr(
+                task.context,
+                "execution_context",
+                None,
+            ),
+        )
+        return AgentObservation(
+            ok=True,
+            message="Task execution produced a response.",
+            data=final_output,
+        )
+
+    def _finish_action(
+        self,
+        task: AgentTask,
+        action: AgentAction,
+        observation: AgentObservation,
+    ) -> AgentTask:
+        """Apply an Executor observation to task state."""
+        task.observation = observation
+        self.record_trace(
+            task,
+            "observation_received",
+            observation.message,
+        )
+
+        if task.status == TaskStatus.WAITING_FOR_INPUT:
+            self.record_trace(
+                task,
+                "task_waiting_for_input",
+                "Task requires additional information.",
+            )
+            return task
+
+        if task.status == TaskStatus.WAITING_FOR_CONFIRMATION:
+            self.record_trace(
+                task,
+                "task_waiting_for_confirmation",
+                "Task requires confirmation before tool execution.",
+            )
+            return task
+
+        if not observation.ok:
+            self.fail_task(
+                task,
+                observation.data or observation.message,
+            )
+            return task
+
+        task.final_output = observation.data
+        if task.final_output is None or not str(task.final_output).strip():
+            self.fail_task(
+                task,
+                "Task execution produced no final output.",
+            )
+            return task
+
+        self.complete_task(task, task.final_output)
+        return task
+
+    def run_action(
+        self,
+        task: AgentTask,
+        action: AgentAction,
+    ) -> AgentTask:
+        """Run one selected action under Runtime lifecycle control."""
+        task.status = TaskStatus.RUNNING
+        task.action = action
+        self.record_trace(
+            task,
+            "action_selected",
+            action.action_type.value,
+        )
+
+        try:
+            observation = self.execute_action(task, action)
+        except Exception as error:
+            task.observation = AgentObservation(
+                ok=False,
+                message="Task execution failed.",
+            )
+            self.fail_task(task, str(error))
+            return task
+
+        return self._finish_action(task, action, observation)
+
+    def _run_agent_action(
+        self,
+        task: AgentTask,
+        decision: Any,
+    ) -> AgentTask:
+        """Run Agent reasoning while keeping state and execution in Runtime."""
+        selection_context = self.build_tool_selection_context(task)
+        list_tools = getattr(self.executor, "list_tools", None)
+        available_tools = list_tools() if callable(list_tools) else []
+
+        action = self.agent.select_action(
+            task,
+            decision,
+            available_tools=available_tools,
+            selection_context=selection_context,
+        )
+        return self.run_action(task, action)
+
     def run(self, task):
         """Run a task and manage its lifecycle when state is available."""
         stateful_task = hasattr(task, "status")
         self.start_task(task)
 
         try:
+            memory_context = self.load_memory_context()
+
+            if hasattr(task, "context"):
+                task.context.memory_context = memory_context
+
+                execution_context = self.build_context(task)
+
+                if execution_context is not None:
+                    task.context.execution_context = execution_context
+
             decision = self.agent.decide(task)
+
+            if hasattr(task, "decision"):
+                task.decision = decision
+
+            select_action = getattr(
+                self.agent,
+                "select_action",
+                None,
+            )
+
+            if callable(select_action):
+                self.record_trace(
+                    task,
+                    "decision_made",
+                    getattr(
+                        getattr(decision, "decision_type", None),
+                        "value",
+                        str(decision),
+                    ),
+                )
+
+                if not decision:
+                    message = "Agent decision did not approve execution."
+                    self.fail_task(task, message)
+                    return task if stateful_task else None
+
+                return self._run_agent_action(task, decision)
 
             if not decision:
                 message = "Agent decision did not approve execution."
@@ -141,6 +424,12 @@ class AgentRuntime:
             return task if stateful_task else result
 
         except Exception as error:
+            if stateful_task and not getattr(task, "observation", None):
+                task.observation = AgentObservation(
+                    ok=False,
+                    message="Task execution failed.",
+                )
+
             self.fail_task(task, str(error))
 
             if stateful_task:

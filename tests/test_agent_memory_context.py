@@ -1,10 +1,20 @@
-from agent import Agent, create_task
+from agent import create_task
 from memory import MemoryStore
 from memory_manager import MemoryManager
 from memory_policy import MemoryPolicy
+from runtime import AgentRuntime
 
 
-def test_agent_loads_memory_context():
+class MemoryAwareAgent:
+    def __init__(self):
+        self.memory_context_seen = None
+
+    def decide(self, task):
+        self.memory_context_seen = task.context.memory_context
+        return False
+
+
+def test_runtime_loads_memory_context():
     manager = MemoryManager(
         MemoryStore(),
         MemoryPolicy(),
@@ -17,14 +27,19 @@ def test_agent_loads_memory_context():
         source="user",
     )
 
-    agent = Agent(memory_manager=manager)
+    runtime = AgentRuntime(
+        agent=None,
+        planner=None,
+        executor=None,
+        memory_manager=manager,
+    )
 
-    assert agent.load_memory_context() == {
+    assert runtime.load_memory_context() == {
         "language": "我喜欢Python",
     }
 
 
-def test_agent_run_passes_memory_to_execution_context():
+def test_runtime_passes_memory_context_before_agent_decision():
     manager = MemoryManager(
         MemoryStore(),
         MemoryPolicy(),
@@ -35,12 +50,6 @@ def test_agent_run_passes_memory_to_execution_context():
         memory_type="preference",
         source="user",
     )
-
-    prompts = []
-
-    def fake_text_generator(system_prompt, user_prompt):
-        prompts.append(user_prompt)
-        return "Generated result"
 
     task = create_task(
         {
@@ -52,14 +61,20 @@ def test_agent_run_passes_memory_to_execution_context():
         }
     )
 
-    result = Agent(
-        text_generator=fake_text_generator,
+    agent = MemoryAwareAgent()
+    runtime = AgentRuntime(
+        agent=agent,
+        planner=None,
+        executor=None,
         memory_manager=manager,
-    ).run(task)
+    )
 
-    assert result.final_output == "Generated result"
+    result = runtime.run(task)
+
+    assert result is task
     assert result.context.memory_context == {
         "language": "我喜欢Python",
     }
-    assert '"memory_context"' in prompts[0]
-    assert "我喜欢Python" in prompts[0]
+    assert agent.memory_context_seen == {
+        "language": "我喜欢Python",
+    }

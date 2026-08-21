@@ -1,78 +1,45 @@
 from memory import MemoryStore
 from memory_manager import MemoryManager
 from memory_policy import MemoryPolicy
-from agent import Agent
+from runtime import AgentRuntime
 
 
+def make_runtime(manager):
+    return AgentRuntime(
+        agent=None,
+        planner=None,
+        executor=None,
+        memory_manager=manager,
+    )
 
-def test_agent_write_memory():
 
+def test_runtime_write_memory():
     store = MemoryStore()
-
-    policy = MemoryPolicy()
-
     manager = MemoryManager(
         store,
-        policy
+        MemoryPolicy(),
     )
 
-
-    agent = Agent(
-        memory_manager=manager
-    )
-
-
-    result = agent.save_memory_from_input(
+    result = make_runtime(manager).save_memory_from_input(
         "我的项目是海上风机研究"
     )
-
 
     assert result is True
-
-
-    memory = store.get(
-        "user_information"
-    )
-
-
+    memory = store.get("user_information")
     assert memory is not None
-
-    assert (
-        memory.value
-        ==
-        "我的项目是海上风机研究"
-    )
+    assert memory.value == "我的项目是海上风机研究"
 
 
-
-def test_agent_ignore_normal_message():
-
+def test_runtime_ignore_normal_message():
     store = MemoryStore()
-
-    policy = MemoryPolicy()
-
     manager = MemoryManager(
         store,
-        policy
+        MemoryPolicy(),
     )
 
-
-    agent = Agent(
-        memory_manager=manager
-    )
-
-
-    result = agent.save_memory_from_input(
+    result = make_runtime(manager).save_memory_from_input(
         "你好"
     )
 
-
     assert result is False
-
-
-    memory = store.get(
-        "user_information"
-    )
-
-
-    assert memory is None
+    assert store.get("user_information") is None

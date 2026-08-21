@@ -4,6 +4,10 @@ from llm import LLMError, generate_text
 from prompts import TASK_BRIEF_SYSTEM_PROMPT
 from task_brief import TaskBriefError, parse_task_brief
 from agent import Agent, TaskStatus, create_task
+from context_builder import ContextBuilder
+from executor import Executor
+from planner import Planner
+from runtime import AgentRuntime
 from tools import create_default_tool_registry
 
 def main():
@@ -43,12 +47,15 @@ def main():
 
         tool_registry = create_default_tool_registry()
 
-        agent = Agent(
-            tool_registry=tool_registry,
+        runtime = AgentRuntime(
+            agent=Agent(),
+            planner=Planner(),
+            executor=Executor(tool_registry=tool_registry),
+            context_builder=ContextBuilder(),
         )
 
-        task = agent.run(task)
-        print("[INFO] Agent run finished.")
+        task = runtime.run(task)
+        print("[INFO] AgentRuntime run finished.")
         print("Decision:", task.decision.decision_type.value)
         print("Decision reason:", task.decision.reason)
         print("Action:", task.action.action_type.value)

@@ -122,17 +122,19 @@ def select_tool(
     tools: list[Tool],
     text_generator: Callable[[str, str], str],
     context_builder: ContextBuilder | None = None,
+    selection_snapshot=None,
 ) -> ToolSelection:
-    if context_builder is None:
-        context_builder = ContextBuilder()
+    if selection_snapshot is None:
+        if context_builder is None:
+            context_builder = ContextBuilder()
 
-    selection_snapshot = (
-        context_builder.build_tool_selection_context(
-            task_id,
-            task_brief,
-            tools,
+        selection_snapshot = (
+            context_builder.build_tool_selection_context(
+                task_id,
+                task_brief,
+                tools,
+            )
         )
-    )
 
     user_prompt = build_tool_selection_user_prompt(
         selection_snapshot.data,

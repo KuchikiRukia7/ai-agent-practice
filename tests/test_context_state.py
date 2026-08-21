@@ -1,5 +1,7 @@
 from agent import Agent, TaskStatus, create_task
 from agent_context import AgentContext
+from executor import Executor
+from runtime import AgentRuntime
 
 
 def make_brief() -> dict:
@@ -39,8 +41,10 @@ def test_context_runtime_data_can_be_read_and_updated():
 def test_agent_updates_state_without_moving_data_into_context():
     task = create_task(make_brief())
 
-    result = Agent(
-        text_generator=fake_text_generator,
+    result = AgentRuntime(
+        agent=Agent(text_generator=fake_text_generator),
+        planner=None,
+        executor=Executor(),
     ).run(task)
 
     assert result.state.status == TaskStatus.COMPLETED

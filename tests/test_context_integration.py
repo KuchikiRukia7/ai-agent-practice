@@ -1,5 +1,7 @@
 from agent import Agent, create_task
 from agent_context import ContextSnapshot
+from executor import Executor
+from runtime import AgentRuntime
 
 
 def make_brief():
@@ -37,16 +39,18 @@ def fake_text_generator(
     return "Generated result"
 
 
-def test_agent_execution_uses_context_builder():
+def test_runtime_execution_uses_context_builder():
 
     task = create_task(make_brief())
 
-    agent = Agent(
-        text_generator=fake_text_generator,
+    runtime = AgentRuntime(
+        agent=Agent(text_generator=fake_text_generator),
+        planner=None,
+        executor=Executor(),
         context_builder=FakeContextBuilder(),
     )
 
-    result = agent.run(task)
+    result = runtime.run(task)
 
     assert result.final_output == (
         "Generated result"

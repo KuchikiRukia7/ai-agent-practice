@@ -1,6 +1,8 @@
+from typing import Any
+
 from plan import Plan, PlanStatus
 from plan_manager import PlanManager
-from tools import ToolRegistry
+from tools import Tool, ToolRegistry
 
 
 class Executor:
@@ -19,6 +21,73 @@ class Executor:
             or PlanManager()
         )
         self.tool_registry = tool_registry
+
+    def list_tools(self) -> list[Tool]:
+        """Expose available tools without exposing the registry to Agent."""
+        if self.tool_registry is None:
+            return []
+
+        return self.tool_registry.list_tools()
+
+    def has_available_tools(self) -> bool:
+        """Return whether this Executor has a tool catalog configured."""
+        return self.tool_registry is not None
+
+    def execute_action(self, action) -> Any:
+        """Execute a tool-call action and return an Agent observation."""
+        from agent import ActionType, AgentObservation
+
+        if action.action_type != ActionType.CALL_TOOL:
+            return AgentObservation(
+                ok=False,
+                message="Executor can only execute tool-call actions.",
+            )
+
+        if self.tool_registry is None:
+            return AgentObservation(
+                ok=False,
+                message=(
+                    "Tool execution failed because no tool registry "
+                    "is configured."
+                ),
+            )
+
+        tool_name = action.payload["tool_name"]
+        arguments = action.payload["arguments"]
+        tool = self.tool_registry.get(tool_name)
+
+        if tool is None:
+            return AgentObservation(
+                ok=False,
+                message="Tool execution failed.",
+                data=f"Unknown tool: {tool_name}",
+            )
+
+        if (
+            tool.requires_confirmation
+            and not action.payload.get("confirmed", False)
+        ):
+            return AgentObservation(
+                ok=False,
+                message="Tool execution requires confirmation.",
+                data=tool_name,
+                waiting_for_confirmation=True,
+            )
+
+        result = self.tool_registry.call(tool_name, arguments)
+
+        if not result.ok:
+            return AgentObservation(
+                ok=False,
+                message="Tool execution failed.",
+                data=result.error,
+            )
+
+        return AgentObservation(
+            ok=True,
+            message="Tool execution succeeded.",
+            data=str(result.data),
+        )
 
 
     def execute_plan(

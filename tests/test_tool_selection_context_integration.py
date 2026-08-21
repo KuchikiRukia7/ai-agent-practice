@@ -1,5 +1,7 @@
 from agent import Agent, create_task
 from agent_context import ContextSnapshot
+from executor import Executor
+from runtime import AgentRuntime
 from tools import ToolRegistry
 
 
@@ -59,15 +61,16 @@ def fake_text_generator(system_prompt, user_prompt):
     return "Generated result"
 
 
-def test_agent_passes_context_builder_to_tool_selection():
+def test_runtime_passes_context_builder_to_tool_selection():
     task = create_task(make_brief())
 
-    agent = Agent(
-        text_generator=fake_text_generator,
-        tool_registry=ToolRegistry(),
+    runtime = AgentRuntime(
+        agent=Agent(text_generator=fake_text_generator),
+        planner=None,
+        executor=Executor(tool_registry=ToolRegistry()),
         context_builder=FakeContextBuilder(),
     )
 
-    result = agent.run(task)
+    result = runtime.run(task)
 
     assert result.final_output == "Generated result"
