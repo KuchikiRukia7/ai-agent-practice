@@ -40,6 +40,9 @@ class ContextBuilder:
             "task_brief": context.task_brief,
         }
 
+        if context.memory_context:
+            data["memory_context"] = context.memory_context
+
         if runtime_context:
             data["runtime_context"] = runtime_context
 

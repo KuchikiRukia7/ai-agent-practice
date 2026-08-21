@@ -9,6 +9,7 @@ from context_builder import ContextBuilder
 from tools import ToolRegistry
 from llm import LLMError, generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
+from memory_manager import MemoryManager
 
 from tool_selection import (
     ToolSelectionError,
@@ -155,6 +156,7 @@ class Agent:
         text_generator: Callable[[str, str], str] = generate_text,
         tool_registry: ToolRegistry | None = None,
         context_builder: ContextBuilder | None = None,
+        memory_manager: MemoryManager | None = None,
     ):
         self.text_generator = text_generator
         self.tool_registry = tool_registry
@@ -163,6 +165,7 @@ class Agent:
             if context_builder is not None
             else ContextBuilder()
         )
+        self.memory_manager = memory_manager
 
     def record_trace(
         self,
@@ -419,6 +422,9 @@ class Agent:
 
         task.status = TaskStatus.RUNNING
 
+        memory_context = self.load_memory_context()
+        task.context.memory_context = memory_context
+
         task.decision = self.decide(task)
 
         self.record_trace(
@@ -511,6 +517,32 @@ class Agent:
             )
 
         return task
+    def load_memory_context(self) -> dict:
+        """
+        Load useful memories for current execution.
+        """
+
+        if self.memory_manager is None:
+            return {}
+
+
+        memory_context = {}
+
+
+        language_memory = (
+            self.memory_manager.retrieve(
+                "language"
+            )
+        )
+
+
+        if language_memory:
+            memory_context["language"] = (
+                language_memory.value
+            )
+
+
+        return memory_context
 
 
 def create_trace_event(

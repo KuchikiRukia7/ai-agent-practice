@@ -14,6 +14,9 @@ class AgentContext:
 
     task_brief: dict[str, Any]
     runtime_data: dict[str, Any] = field(default_factory=dict)
+    memory_context: dict = field(
+        default_factory=dict
+    )
 
     def set_runtime_value(
         self,
