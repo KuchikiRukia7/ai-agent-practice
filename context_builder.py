@@ -1,6 +1,7 @@
 from typing import Any
 from context_policy import ContextPolicy
 from context_version import ContextVersionManager
+from memory_retriever import MemoryRetriever
 from agent_context import (
     AgentContext,
     ContextSnapshot,
@@ -14,11 +15,14 @@ class ContextBuilder:
     def __init__(
         self,
         version_manager=None,
+        memory_retriever: MemoryRetriever | None = None,
+
     ):
         if version_manager is None:
             version_manager = ContextVersionManager()
 
         self.version_manager = version_manager
+        self.memory_retriever = memory_retriever
 
     def build_execution_context(
         self,
@@ -36,12 +40,18 @@ class ContextBuilder:
             context.runtime_data
         )
 
+        memory_context = context.memory_context
+        if not memory_context:
+            memory_context = self.build_memory_context(
+                context.task_brief
+            )
+
         data = {
             "task_brief": context.task_brief,
         }
 
-        if context.memory_context:
-            data["memory_context"] = context.memory_context
+        if memory_context:
+            data["memory_context"] = memory_context
 
         if runtime_context:
             data["runtime_context"] = runtime_context
@@ -99,3 +109,22 @@ class ContextBuilder:
             name: context_value.value
             for name, context_value in runtime_data.items()
         }
+
+    def build_memory_context(
+        self,
+        task_brief: dict,
+    ) -> dict:
+        """
+        Retrieve relevant memories for task.
+        """
+
+        if self.memory_retriever is None:
+            return {}
+
+
+        task_text = str(task_brief)
+
+
+        return self.memory_retriever.retrieve(
+            task_text
+        )
