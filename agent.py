@@ -381,7 +381,7 @@ class Agent:
         execution_snapshot = (
             self.context_builder.build_execution_context(
                 task.task_id,
-                task.context.task_brief
+                task.context
             )
         )
 

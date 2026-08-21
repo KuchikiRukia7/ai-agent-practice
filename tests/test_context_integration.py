@@ -16,7 +16,7 @@ class FakeContextBuilder:
     def build_execution_context(
         self,
         task_id,
-        task_brief,
+        context,
     ):
         return ContextSnapshot(
             task_id=task_id,

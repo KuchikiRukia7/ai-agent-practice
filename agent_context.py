@@ -49,3 +49,4 @@ class ContextSnapshot:
     task_id: str
     context_type: str
     data: dict[str, Any]
+    version: int = 1

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 \# AI Agent Practice
 
 
@@ -878,7 +877,6 @@ Level 1 当前已完成：
 COMPLETED
 
 ```
-=======
+
 # ai-agent-practice
 learning
->>>>>>> 057a4d5e986628143f4ebf6fcdaf52edc3b42e94

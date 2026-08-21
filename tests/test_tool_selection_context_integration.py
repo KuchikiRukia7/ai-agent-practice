@@ -17,13 +17,13 @@ class FakeContextBuilder:
     def build_execution_context(
         self,
         task_id,
-        task_brief,
+        context,
     ):
         return ContextSnapshot(
             task_id=task_id,
             context_type="execution",
             data={
-                "task_brief": task_brief,
+                "task_brief": context.task_brief,
             },
         )
 

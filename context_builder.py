@@ -1,6 +1,8 @@
 from typing import Any
-
+from context_policy import ContextPolicy
+from context_version import ContextVersionManager
 from agent_context import (
+    AgentContext,
     ContextSnapshot,
     ContextValue,
 )
@@ -9,18 +11,44 @@ from agent_context import (
 class ContextBuilder:
     """Build LLM-facing context from agent information."""
 
+    def __init__(
+        self,
+        version_manager=None,
+    ):
+        if version_manager is None:
+            version_manager = ContextVersionManager()
+
+        self.version_manager = version_manager
+
     def build_execution_context(
         self,
         task_id: str,
-        task_brief: dict[str, Any],
+        context: AgentContext,
+        policy: ContextPolicy | None = None,
+
     ) -> ContextSnapshot:
+        if policy is None:
+            policy = ContextPolicy(
+                include_runtime_context=True
+            )
+
+        runtime_context = self.build_runtime_context(
+            context.runtime_data
+        )
+
+        data = {
+            "task_brief": context.task_brief,
+        }
+
+        if runtime_context:
+            data["runtime_context"] = runtime_context
+
 
         return ContextSnapshot(
             task_id=task_id,
             context_type="execution",
-            data={
-                "task_brief": task_brief,
-            },
+            data=data,
+            version=self.version_manager.next_version(task_id),
         )
 
     def build_tool_selection_context(
@@ -28,7 +56,14 @@ class ContextBuilder:
         task_id: str,
         task_brief: dict[str, Any],
         tools: list[Any],
+        policy: ContextPolicy | None = None,
+
     ) -> ContextSnapshot:
+
+        if policy is None:
+            policy = ContextPolicy(
+                include_runtime_context=False
+            )
 
         available_tools = [
             tool.to_schema()
@@ -45,6 +80,15 @@ class ContextBuilder:
         )
 
     def select_runtime_context(
+        self,
+        runtime_data: dict[str, ContextValue],
+    ) -> dict[str, Any]:
+        return {
+            name: context_value.value
+            for name, context_value in runtime_data.items()
+        }
+
+    def build_runtime_context(
         self,
         runtime_data: dict[str, ContextValue],
     ) -> dict[str, Any]:
