@@ -1,4 +1,12 @@
 import json
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class TaskBrief:
+    """Minimal structured task input used by the planner."""
+
+    description: str
 
 
 REQUIRED_FIELDS = {

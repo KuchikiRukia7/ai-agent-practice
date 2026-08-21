@@ -10,6 +10,8 @@ from tools import ToolRegistry
 from llm import LLMError, generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
 from memory_manager import MemoryManager
+from planner import Planner
+
 
 from tool_selection import (
     ToolSelectionError,
@@ -157,6 +159,8 @@ class Agent:
         tool_registry: ToolRegistry | None = None,
         context_builder: ContextBuilder | None = None,
         memory_manager: MemoryManager | None = None,
+        planner: Planner | None = None,
+
     ):
         self.text_generator = text_generator
         self.tool_registry = tool_registry
@@ -166,6 +170,7 @@ class Agent:
             else ContextBuilder()
         )
         self.memory_manager = memory_manager
+        self.planner = planner
 
     def record_trace(
         self,
@@ -561,6 +566,21 @@ class Agent:
             value=user_input,
             memory_type="fact",
             source="user",
+        )    
+    def create_plan(
+        self,
+        task,
+    ):
+        """
+        Create execution plan for task.
+        """
+
+        if self.planner is None:
+            return None
+
+
+        return self.planner.create_plan(
+            task
         )    
 
 
