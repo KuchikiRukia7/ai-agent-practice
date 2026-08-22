@@ -24,6 +24,40 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
 
+
+class TaskTransitionError(ValueError):
+    """Raised when a task attempts an invalid lifecycle transition."""
+
+
+TASK_STATUS_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
+    TaskStatus.CREATED: frozenset({
+        TaskStatus.RUNNING,
+        TaskStatus.FAILED,
+    }),
+    TaskStatus.RUNNING: frozenset({
+        TaskStatus.READY,
+        TaskStatus.WAITING_FOR_INPUT,
+        TaskStatus.WAITING_FOR_CONFIRMATION,
+        TaskStatus.COMPLETED,
+        TaskStatus.FAILED,
+    }),
+    TaskStatus.READY: frozenset({
+        TaskStatus.RUNNING,
+        TaskStatus.COMPLETED,
+        TaskStatus.FAILED,
+    }),
+    TaskStatus.WAITING_FOR_INPUT: frozenset({
+        TaskStatus.READY,
+        TaskStatus.FAILED,
+    }),
+    TaskStatus.WAITING_FOR_CONFIRMATION: frozenset({
+        TaskStatus.RUNNING,
+        TaskStatus.FAILED,
+    }),
+    TaskStatus.COMPLETED: frozenset(),
+    TaskStatus.FAILED: frozenset(),
+}
+
 class DecisionType(str, Enum):
     WAIT_FOR_INPUT = "wait_for_input"
     PROCEED = "proceed"
@@ -91,6 +125,18 @@ class AgentTask:
 
     @status.setter
     def status(self, value: TaskStatus) -> None:
+        current_status = self.state.status
+
+        if current_status == value:
+            return
+
+        allowed_statuses = TASK_STATUS_TRANSITIONS[current_status]
+        if value not in allowed_statuses:
+            raise TaskTransitionError(
+                "Invalid task status transition: "
+                f"{current_status.value} -> {value.value}"
+            )
+
         self.state.status = value
 
     @property
@@ -149,6 +195,27 @@ def create_task(brief: dict[str, Any]) -> AgentTask:
     )
 
 
+def get_unresolved_information(task: AgentTask) -> list[Any]:
+    """Return missing fields that have not been supplied during resume."""
+    missing_information = task.context.task_brief.get(
+        "missing_information",
+        [],
+    )
+    resolved_information = task.context.get_runtime_value(
+        "resolved_information",
+        {},
+    )
+
+    if not isinstance(resolved_information, dict):
+        resolved_information = {}
+
+    return [
+        item
+        for item in missing_information
+        if item not in resolved_information
+    ]
+
+
 class Agent:
     """Reasoning component that decides and selects actions."""
 
@@ -159,7 +226,7 @@ class Agent:
         self.text_generator = text_generator
 
     def decide(self, task: AgentTask) -> AgentDecision:
-        if task.context.task_brief["missing_information"]:
+        if get_unresolved_information(task):
             return AgentDecision(
                 decision_type=DecisionType.WAIT_FOR_INPUT,
                 reason="The task is missing required information.",
@@ -183,9 +250,7 @@ class Agent:
                 action_type=ActionType.REQUEST_INPUT,
                 payload={
                     "missing_information":
-                        task.context.task_brief[
-                            "missing_information"
-                        ]
+                        get_unresolved_information(task)
                 },
             )
 

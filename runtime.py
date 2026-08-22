@@ -5,8 +5,10 @@ from agent import (
     AgentAction,
     AgentObservation,
     AgentTask,
+    TaskTransitionError,
     TaskStatus,
     create_trace_event,
+    get_unresolved_information,
 )
 from context_builder import ContextBuilder
 from execution_contract import (
@@ -259,6 +261,15 @@ class AgentRuntime:
         if not hasattr(task, "status"):
             return
 
+        if task.status not in {
+            TaskStatus.CREATED,
+            TaskStatus.READY,
+        }:
+            raise TaskTransitionError(
+                "Task cannot be started from status: "
+                f"{task.status.value}"
+            )
+
         task.status = TaskStatus.RUNNING
         self.record_trace(
             task,
@@ -291,6 +302,169 @@ class AgentRuntime:
             "runtime_failed",
             error,
         )
+
+    @staticmethod
+    def _require_status(
+        task: AgentTask,
+        expected_status: TaskStatus,
+    ) -> None:
+        if task.status != expected_status:
+            raise TaskTransitionError(
+                "Task must be in status "
+                f"{expected_status.value}, but is "
+                f"{task.status.value}."
+            )
+
+    def resume_with_input(
+        self,
+        task: AgentTask,
+        provided_information: dict[str, Any],
+    ) -> AgentTask:
+        """Resume a task after receiving structured missing information."""
+        self._require_status(
+            task,
+            TaskStatus.WAITING_FOR_INPUT,
+        )
+
+        if not isinstance(provided_information, dict):
+            raise TypeError(
+                "provided_information must be a dictionary."
+            )
+
+        if not provided_information:
+            raise ValueError(
+                "At least one input value is required."
+            )
+
+        missing_information = set(
+            task.context.task_brief.get(
+                "missing_information",
+                [],
+            )
+        )
+        existing_information = task.context.get_runtime_value(
+            "resolved_information",
+            {},
+        )
+        if not isinstance(existing_information, dict):
+            existing_information = {}
+
+        known_information = (
+            missing_information
+            | set(existing_information)
+        )
+        unexpected_information = (
+            set(provided_information)
+            - known_information
+        )
+        if unexpected_information:
+            raise ValueError(
+                "Unexpected input fields: "
+                f"{sorted(unexpected_information)}"
+            )
+
+        resolved_information = {
+            **existing_information,
+            **provided_information,
+        }
+        task.context.set_runtime_value(
+            "resolved_information",
+            resolved_information,
+            source="user",
+        )
+        self.record_trace(
+            task,
+            "input_received",
+            "Task received additional information.",
+        )
+
+        unresolved_information = get_unresolved_information(task)
+        if unresolved_information:
+            if (
+                task.action is not None
+                and task.action.action_type == ActionType.REQUEST_INPUT
+            ):
+                task.action = AgentAction(
+                    action_type=ActionType.REQUEST_INPUT,
+                    payload={
+                        "missing_information": unresolved_information,
+                    },
+                )
+
+            task.observation = AgentObservation(
+                ok=True,
+                message=(
+                    "Task still requires additional information."
+                ),
+            )
+            self.record_trace(
+                task,
+                "task_waiting_for_input",
+                "Task requires additional information.",
+            )
+            return task
+
+        task.status = TaskStatus.READY
+        self.record_trace(
+            task,
+            "task_ready",
+            "Task received all required information.",
+        )
+        return self.run(task)
+
+    def resume_with_confirmation(
+        self,
+        task: AgentTask,
+        confirmed: bool,
+    ) -> AgentTask:
+        """Resume or reject a task waiting for tool confirmation."""
+        self._require_status(
+            task,
+            TaskStatus.WAITING_FOR_CONFIRMATION,
+        )
+
+        if not isinstance(confirmed, bool):
+            raise TypeError("confirmed must be a boolean.")
+
+        action = task.action
+        if action is None or action.action_type != ActionType.CALL_TOOL:
+            raise TaskTransitionError(
+                "A waiting-confirmation task must have a tool action."
+            )
+
+        self.record_trace(
+            task,
+            "confirmation_received",
+            "Task received tool confirmation decision.",
+        )
+
+        if not confirmed:
+            tool_name = action.payload.get("tool_name")
+            task.observation = AgentObservation(
+                ok=False,
+                message="Tool execution was not confirmed.",
+                data=tool_name,
+            )
+            self.record_trace(
+                task,
+                "observation_received",
+                task.observation.message,
+            )
+            self.fail_task(
+                task,
+                "Tool execution was not confirmed.",
+            )
+            return task
+
+        confirmed_payload = {
+            **action.payload,
+            "confirmed": True,
+        }
+        confirmed_action = AgentAction(
+            action_type=action.action_type,
+            payload=confirmed_payload,
+        )
+        return self.run_action(task, confirmed_action)
 
     @staticmethod
     def _observation_from_result(
@@ -422,6 +596,17 @@ class AgentRuntime:
         action: AgentAction,
     ) -> AgentTask:
         """Run one selected action under Runtime lifecycle control."""
+        if task.status not in {
+            TaskStatus.CREATED,
+            TaskStatus.READY,
+            TaskStatus.RUNNING,
+            TaskStatus.WAITING_FOR_CONFIRMATION,
+        }:
+            raise TaskTransitionError(
+                "Action cannot be started from status: "
+                f"{task.status.value}"
+            )
+
         task.status = TaskStatus.RUNNING
         task.action = action
         self.record_trace(
