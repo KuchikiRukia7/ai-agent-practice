@@ -133,3 +133,11 @@ class MemoryManagerProtocol(Protocol):
 
     def remember(self, *args: Any, **kwargs: Any) -> Any:
         ...
+
+
+@runtime_checkable
+class TaskAwareMemoryManagerProtocol(Protocol):
+    """Retrieve memories using the current task context."""
+
+    def retrieve_for_task(self, task_text: str) -> dict[str, Any]:
+        ...

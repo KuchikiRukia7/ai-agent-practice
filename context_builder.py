@@ -37,25 +37,27 @@ class ContextBuilder:
                 include_runtime_context=True
             )
 
-        runtime_context = self.build_runtime_context(
-            context.runtime_data
-        )
-
-        memory_context = context.memory_context
-        if not memory_context:
-            memory_context = self.build_memory_context(
-                context.task_brief
-            )
-
         data = {
             "task_brief": context.task_brief,
         }
 
-        if memory_context:
-            data["memory_context"] = memory_context
+        if policy.include_memory_context:
+            memory_context = context.memory_context
+            if not memory_context:
+                memory_context = self.build_memory_context(
+                    context.task_brief
+                )
 
-        if runtime_context:
-            data["runtime_context"] = runtime_context
+            if memory_context:
+                data["memory_context"] = memory_context
+
+        if policy.include_runtime_context:
+            runtime_context = self.build_runtime_context(
+                context.runtime_data
+            )
+
+            if runtime_context:
+                data["runtime_context"] = runtime_context
 
 
         return ContextSnapshot(
@@ -90,16 +92,15 @@ class ContextBuilder:
                 "task_brief": task_brief,
                 "available_tools": available_tools,
             },
+            version=self.version_manager.next_version(task_id),
         )
 
     def select_runtime_context(
         self,
         runtime_data: dict[str, ContextValue],
     ) -> dict[str, Any]:
-        return {
-            name: context_value.value
-            for name, context_value in runtime_data.items()
-        }
+        """Compatibility alias for the runtime-context builder."""
+        return self.build_runtime_context(runtime_data)
 
     def build_runtime_context(
         self,

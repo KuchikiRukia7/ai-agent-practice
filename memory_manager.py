@@ -1,5 +1,6 @@
 from memory import MemoryItem, MemoryStore
 from memory_policy import MemoryPolicy
+from memory_retriever import MemoryRetriever
 
 
 class MemoryManager:
@@ -11,9 +12,12 @@ class MemoryManager:
         self,
         store: MemoryStore,
         policy: MemoryPolicy,
+        default_memory_keys: tuple[str, ...] = ("language",),
     ):
         self.store = store
         self.policy = policy
+        self.retriever = MemoryRetriever(store)
+        self.default_memory_keys = default_memory_keys
 
 
     def remember(
@@ -54,3 +58,17 @@ class MemoryManager:
         """
 
         return self.store.get(key)
+
+    def retrieve_for_task(self, task_text: str) -> dict[str, str]:
+        """Retrieve task-relevant memories plus configured defaults."""
+        result = dict(self.retriever.retrieve(task_text))
+
+        for key in self.default_memory_keys:
+            if key in result:
+                continue
+
+            memory = self.store.get(key)
+            if memory is not None:
+                result[key] = memory.value
+
+        return result

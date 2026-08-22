@@ -23,6 +23,7 @@ from runtime_protocols import (
     MemoryManagerProtocol,
     PlanExecutorProtocol,
     PlannerProtocol,
+    TaskAwareMemoryManagerProtocol,
     ToolSelectionContextBuilderProtocol,
 )
 
@@ -118,10 +119,40 @@ class AgentRuntime:
             f"Unsupported execution request kind: {request.kind}"
         )
 
-    def load_memory_context(self) -> dict:
-        """Load the Runtime's memory context before agent decision-making."""
+    @staticmethod
+    def _task_memory_query(task: Any) -> str:
+        """Create a stable text query from the current task context."""
+        context = getattr(task, "context", None)
+        task_brief = getattr(context, "task_brief", task)
+        return str(task_brief)
+
+    def load_memory_context(
+        self,
+        task: Any | None = None,
+    ) -> dict[str, Any]:
+        """Load task-aware memory before Agent decision-making.
+
+        Older MemoryManager fakes only expose ``retrieve(key)``. They retain
+        the previous language-memory fallback until they adopt
+        ``retrieve_for_task()``.
+        """
         if self.memory_manager is None:
             return {}
+
+        if task is not None:
+            retrieve_for_task = getattr(
+                self.memory_manager,
+                "retrieve_for_task",
+                None,
+            )
+            if callable(retrieve_for_task):
+                memory_context = cast(
+                    TaskAwareMemoryManagerProtocol,
+                    self.memory_manager,
+                ).retrieve_for_task(
+                    self._task_memory_query(task),
+                )
+                return dict(memory_context or {})
 
         language_memory = self.memory_manager.retrieve("language")
 
@@ -441,7 +472,7 @@ class AgentRuntime:
         self.start_task(task)
 
         try:
-            memory_context = self.load_memory_context()
+            memory_context = self.load_memory_context(task)
 
             if hasattr(task, "context"):
                 task.context.memory_context = memory_context
