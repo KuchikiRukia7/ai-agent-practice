@@ -1,882 +1,177 @@
-\# AI Agent Practice
+# AI Agent Practice
 
+这是一个基于 Python 的 AI Agent Framework 原型项目，目标是通过逐级演进实现具备任务生命周期、工具调用、上下文工程、记忆管理、计划执行和可恢复运行能力的 Agent 系统。
 
+当前项目已经完成 Level 4.7 的 Task 1–4，并在本阶段补充了项目状态文档和架构审核报告。
 
-AI Agent 工程实战学习项目。
+## 当前架构
 
-
-
-当前项目已经完成：
-
-
-
-\* \*\*Level 0：真实 Python / LLM API 基础\*\*
-
-\* \*\*Level 1：最小可测试 LLM 应用\*\*
-
-
-
-\---
-
-
-
-\## Level 0
-
-
-
-Level 0 已完成：
-
-
-
-\* 创建独立 Conda 环境 `ai-agent-lab`
-
-\* 建立 Python 项目目录
-
-\* 初始化 Git 仓库
-
-\* 安装 OpenAI-compatible Python SDK
-
-\* 使用 DeepSeek API 完成真实 LLM 调用
-
-\* 读取 `ChatCompletion` Response
-
-\* 查看 Token Usage
-
-\* 处理真实 API 错误
-
-\* 使用 `.env` 管理 API Key
-
-\* 使用 `.gitignore` 防止 Secret 进入 Git
-
-
-
-\---
-
-
-
-\## Level 1
-
-
-
-Level 1 将原来的单文件 LLM API Demo 重构为一个：
-
-
-
-> \*\*最小可测试 LLM 应用\*\*
-
-
-
-当前应用名称：
-
-
-
-> \*\*Task Brief Generator\*\*
-
-
-
-它接收一段自然语言任务需求，并将其转换为结构化 Task Brief。
-
-
-
-\### Structured Output
-
-
-
-当前输出包含以下字段：
-
-
-
-\* `summary`
-
-\* `deliverable`
-
-\* `constraints`
-
-\* `acceptance\_criteria`
-
-\* `missing\_information`
-
-
-
-\### Level 1 已实现能力
-
-
-
-\* CLI 用户输入
-
-\* 独立 Prompt 模块
-
-\* 独立 Configuration 模块
-
-\* 独立 LLM 调用层
-
-\* JSON Structured Output
-
-\* Task Brief Schema Validation
-
-\* `LLMError`
-
-\* `TaskBriefError`
-
-\* Exception Chaining
-
-\* 最小运行状态输出
-
-\* pytest 自动化测试
-
-\* 基础 Business Evaluation Cases
-
-
-
-\---
-
-
-
-\## Project Structure
-
-
+主流程：
 
 ```text
-
-ai-agent-practice/
-
-├── main.py
-
-├── config.py
-
-├── llm.py
-
-├── prompts.py
-
-├── task\_brief.py
-
-├── tests/
-
-│   ├── test\_llm.py
-
-│   └── test\_task\_brief.py
-
-├── .env
-
-├── .env.example
-
-├── .gitignore
-
-├── requirements.txt
-
-└── README.md
-
-```
-
-
-
-其中：
-
-
-
-\* `main.py`：应用入口与主运行流程
-
-\* `config.py`：非敏感运行配置
-
-\* `prompts.py`：Task Brief System Prompt
-
-\* `llm.py`：LLM 调用边界与 `LLMError`
-
-\* `task\_brief.py`：JSON 解析、Schema Validation 与 `TaskBriefError`
-
-\* `tests/`：pytest 自动化测试
-
-\* `.env`：本机 Secret，不进入 Git
-
-\* `.env.example`：环境变量模板
-
-\* `requirements.txt`：项目直接依赖
-
-
-
-\---
-
-
-
-\## Environment
-
-
-
-当前已验证环境：
-
-
-
-\* OS：Windows
-
-\* Shell：PowerShell
-
-\* Python：`3.13.14`
-
-\* Conda environment：`ai-agent-lab`
-
-\* LLM Provider：DeepSeek
-
-\* Model：`deepseek-v4-flash`
-
-\* OpenAI-compatible SDK：`openai==3.0.0`
-
-\* `python-dotenv==1.2.3`
-
-\* `pytest==9.1.1`
-
-
-
-\---
-
-
-
-\## Setup
-
-
-
-\### 1. 创建并激活 Conda 环境
-
-
-
-```powershell
-
-conda create -n ai-agent-lab python=3.13
-
-conda activate ai-agent-lab
-
-```
-
-
-
-\### 2. 进入项目目录
-
-
-
-```powershell
-
-E:
-
-cd E:\\ai-agent-practice
-
-```
-
-
-
-\### 3. 安装项目依赖
-
-
-
-```powershell
-
-python -m pip install -r requirements.txt
-
-```
-
-
-
-\### 4. 配置 API Key
-
-
-
-在项目根目录创建：
-
-
-
-```text
-
-.env
-
-```
-
-
-
-内容：
-
-
-
-```text
-
-DEEPSEEK\_API\_KEY=<your-api-key>
-
-```
-
-
-
-不要将真实 API Key：
-
-
-
-\* 写入 Python 源码
-
-\* 写入 `README.md`
-
-\* 提交到 Git
-
-
-
-Git 中只保留：
-
-
-
-```text
-
-.env.example
-
-```
-
-
-
-\---
-
-
-
-\## Run
-
-
-
-运行应用：
-
-
-
-```powershell
-
-python main.py
-
-```
-
-
-
-程序会提示：
-
-
-
-```text
-
-请输入一个任务需求：
-
-```
-
-
-
-输入自然语言任务后，程序执行以下流程：
-
-
-
-```text
-
 User Input
-
-&#x20;   ↓
-
-System Prompt
-
-&#x20;   ↓
-
-LLM
-
-&#x20;   ↓
-
-JSON Output
-
-&#x20;   ↓
-
-JSON Parsing
-
-&#x20;   ↓
-
-Schema Validation
-
-&#x20;   ↓
-
-Validated Task Brief
-
+    ↓
+Task Brief Generator
+    ↓
+create_task()
+    ↓
+AgentRuntime.run()
+    ├── Memory Context
+    ├── Execution Context
+    ├── Agent Decision
+    ├── Agent Action / Planner Plan
+    ├── Unified ExecutionRequest
+    ├── Executor
+    └── Task State + Trace
 ```
 
+当前 Runtime 同时兼容两类任务来源：
 
+1. Agent Action 流：`Agent.select_action()` → `AgentRuntime.execute_request()`；
+2. Planner Plan 流：`Planner.create_plan()` → `AgentRuntime.execute_request()`。
 
-成功时会输出类似：
+两条路径共享 `ExecutionRequest` / `ExecutionResult` 执行边界，同时保留旧式 Executor 的 `execute()` 兼容接口。
 
+## 核心模块
 
+| 模块 | 职责 |
+| --- | --- |
+| `agent.py` | Agent 决策、Action 选择、Task/State/Trace 模型、状态迁移校验 |
+| `runtime.py` | Runtime 编排、Context/Memory、生命周期、恢复、统一执行分发 |
+| `runtime_protocols.py` | Agent、Planner、Executor、Context、Memory 的结构化协议 |
+| `execution_contract.py` | `ExecutionRequest` 与 `ExecutionResult` |
+| `agent_context.py` | Task Brief、Runtime Data、Memory Context、Context Snapshot |
+| `context_builder.py` | Execution Context、Tool Selection Context 和版本管理 |
+| `context_policy.py` | 控制 Runtime Context 和 Memory Context 是否进入 Snapshot |
+| `memory.py` | 内存型 Memory Store 与 MemoryItem |
+| `memory_manager.py` | Memory 写入、按任务检索和默认记忆配置 |
+| `memory_retriever.py` | 基于任务文本的相关记忆检索 |
+| `planner.py` / `plan.py` | 计划生成与计划数据结构 |
+| `executor.py` | 工具 Action 和 Plan Step 执行 |
+| `tools.py` | Tool、ToolRegistry、ToolResult 和参数验证 |
+| `tool_selection.py` | LLM 工具选择结果解析和工具存在性验证 |
+| `main.py` | CLI 入口、Task Brief 生成和 Runtime 组装 |
+
+## Level 4.7 完成内容
+
+### Task 1：Runtime Protocol 契约
+
+- 定义 Agent、Planner、Executor、ContextBuilder、MemoryManager Protocol；
+- 为 Runtime 组件补充明确类型；
+- 保留旧式 Fake 组件兼容能力。
+
+### Task 2：统一执行契约
+
+- 新增 `ExecutionRequest`；
+- 新增 `ExecutionResult`；
+- Action 和 Plan 都经过 `AgentRuntime.execute_request()`；
+- 保留 `execute_action()`、`execute_plan()` 和旧式 `execute()`。
+
+### Task 3：Context 与 Memory 契约
+
+- `ContextPolicy` 控制 Runtime/Memory Context 是否进入 Snapshot；
+- Tool Selection Context 使用统一版本管理；
+- MemoryManager 支持 `retrieve_for_task()`；
+- Runtime 优先使用任务相关 Memory 检索。
+
+### Task 4：可恢复 Task 生命周期
+
+- 增加合法状态迁移校验；
+- 增加 `resume_with_input()`；
+- 增加 `resume_with_confirmation()`；
+- 支持部分输入继续等待；
+- 防止已完成或已失败任务重复启动。
+
+### Task 5：文档与架构审核
+
+- 更新本 README；
+- 新增 `PROJECT_STATE.md`；
+- 新增 `AI_Agent_Level4.7_Architecture_Audit_Report.md`。
+
+## Task 状态
+
+当前状态包括：
 
 ```text
-
-\[INFO] Sending request to LLM...
-
-\[INFO] LLM response received.
-
-\[INFO] Task brief validated.
-
-
-
-=== Task Brief ===
-
-Summary: ...
-
-Deliverable: ...
-
-Constraints: \[...]
-
-Acceptance Criteria: \[...]
-
-Missing Information: \[...]
-
+CREATED
+RUNNING
+READY
+WAITING_FOR_INPUT
+WAITING_FOR_CONFIRMATION
+COMPLETED
+FAILED
 ```
 
+恢复接口示例：
 
+```python
+runtime.resume_with_input(
+    task,
+    {"Meeting date": "2026-08-22"},
+)
 
-\---
-
-
-
-\## Structured Task Brief
-
-
-
-当前 Task Brief 使用以下基本结构：
-
-
-
-```json
-
-{
-
-&#x20; "summary": "string",
-
-&#x20; "deliverable": "string",
-
-&#x20; "constraints": \["string"],
-
-&#x20; "acceptance\_criteria": \["string"],
-
-&#x20; "missing\_information": \["string"]
-
-}
-
+runtime.resume_with_confirmation(
+    task,
+    confirmed=True,
+)
 ```
 
+## 测试
 
-
-应用会检查：
-
-
-
-\* 输出是否为合法 JSON
-
-\* 是否为 JSON Object
-
-\* 必需字段是否完整
-
-\* 是否存在额外字段
-
-\* 字段类型是否正确
-
-
-
-不符合 Schema 的模型输出会被拒绝。
-
-
-
-\---
-
-
-
-\## Error Boundaries
-
-
-
-当前项目定义了两个主要应用异常。
-
-
-
-\### `LLMError`
-
-
-
-用于表示 LLM 调用层错误，例如：
-
-
-
-```text
-
-DEEPSEEK\_API\_KEY is not set.
-
-```
-
-
-
-\### `TaskBriefError`
-
-
-
-用于表示 Task Brief 输出解析或校验失败，例如：
-
-
-
-\* 模型输出不是合法 JSON
-
-\* 缺少必需字段
-
-\* 出现未允许字段
-
-\* 字段类型错误
-
-
-
-底层异常通过 Exception Chaining 保留，便于调试根因。
-
-
-
-\---
-
-
-
-\## Tests
-
-
-
-运行全部自动化测试：
-
-
+在项目约定的 Conda 环境中运行：
 
 ```powershell
-
-python -m pytest -v
-
+conda run -n ai-agent-lab python -m pytest -q
 ```
 
-
-
-当前 Level 1 自动化测试基线：
-
-
+当前基线：
 
 ```text
-
-6 passed
-
+118 passed
 ```
 
+额外检查：
 
+```powershell
+conda run -n ai-agent-lab python -m compileall -q .
+git diff --check
+```
 
-当前 pytest 主要覆盖：
+## 运行 CLI
 
+```powershell
+conda run -n ai-agent-lab python main.py
+```
 
-
-1\. 合法 Task Brief 可以正常解析
-
-2\. 非法 JSON 被拒绝
-
-3\. 缺失必需字段被拒绝
-
-4\. 额外字段被拒绝
-
-5\. 错误字段类型被拒绝
-
-6\. 缺少 API Key 时产生 `LLMError`
-
-
-
-当前测试主要属于：
-
-
-
-> \*\*快速、确定性的 Unit Tests\*\*
-
-
-
-真实 DeepSeek API 调用目前保留为手工端到端验收，不放入常规 pytest 单元测试中。
-
-
-
-\---
-
-
-
-\## Business Evaluation
-
-
-
-除 pytest 外，Level 1 还使用固定业务 Case 检查 LLM 的语义行为。
-
-
-
-当前主要 Evaluation Case 包括：
-
-
-
-1\. CSV 编程任务
-
-2\. 缺失论文正文的论文总结任务
-
-3\. 信息完整的会议通知任务
-
-4\. 带明确禁止项的用户注册需求
-
-5\. 缺少关键参数的贷款计算任务
-
-
-
-这些 Case 主要检查：
-
-
-
-\* Grounding
-
-\* Constraint Preservation
-
-\* Missing Information Detection
-
-\* Over-clarification
-
-\* Field Classification
-
-\* Generalization
-
-
-
-需要注意：
-
-
-
-> pytest 全部通过，并不代表 LLM 的业务语义输出一定完全正确。
-
-
-
-确定性 Python 测试与 LLM Business Evaluation 是两个不同层次的验证。
-
-
-
-\---
-
-
-
-\## Secret Management
-
-
-
-真实 Secret 保存在：
-
-
+运行前需要在 `.env` 中配置：
 
 ```text
-
-.env
-
+DEEPSEEK_API_KEY=<your-api-key>
 ```
 
+真实 LLM 调用不属于常规 pytest 测试范围。
 
+## 当前限制与技术债务
 
-`.gitignore` 必须至少包含：
+- `main.py` 当前默认组装流程尚未接入持久化 MemoryManager；Memory 能力主要通过 Runtime 和集成测试验证；
+- MemoryStore 仍是进程内存储，不具备数据库或向量检索能力；
+- Planner 仍是启发式实现，Plan 与 Agent Action 尚未完全转换为同一种细粒度步骤表示；
+- `tool_selection.select_tool()` 为保持直接调用兼容，仍保留 ContextBuilder fallback；Runtime 主路径已经注入 Snapshot；
+- 部分历史兼容接口仍使用 `Any` 和动态方法检查；
+- 当前没有取消任务、超时、重试、持久化 Trace 和多 Agent 协作能力。
 
+## 下一阶段建议
 
+Level 5 可优先考虑：
 
-```gitignore
+1. 持久化 Task、Memory 和 Trace；
+2. Planner 与 Agent Action 的统一中间表示；
+3. Executor 重试、超时和幂等策略；
+4. 更严格的工具权限与确认策略；
+5. 可观测性、评估集和真实 LLM 集成测试隔离。
 
-.env
+## 审核文档
 
-\_\_pycache\_\_/
-
-.pytest\_cache/
-
-```
-
-
-
-Git 中只允许保存：
-
-
-
-```text
-
-.env.example
-
-```
-
-
-
-`.env.example` 当前格式：
-
-
-
-```text
-
-DEEPSEEK\_API\_KEY=
-
-```
-
-
-
-\---
-
-
-
-\## Current Architecture
-
-
-
-当前 Level 1 应用数据流：
-
-
-
-```text
-
-.env
-
-&#x20; │
-
-&#x20; └── DEEPSEEK\_API\_KEY
-
-&#x20;         │
-
-&#x20;         ▼
-
-&#x20;      main.py
-
-&#x20;         │
-
-&#x20;         ├───────────────┐
-
-&#x20;         │               │
-
-&#x20;         ▼               ▼
-
-&#x20;     prompts.py       config.py
-
-&#x20;         │               │
-
-&#x20;         └───────┬───────┘
-
-&#x20;                 ▼
-
-&#x20;               llm.py
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;            DeepSeek API
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;            JSON Output
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;          task\_brief.py
-
-&#x20;                 │
-
-&#x20;         Parse + Validate
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;         Validated Python dict
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;              main.py
-
-```
-
-
-
-当前项目仍然属于：
-
-
-
-> \*\*LLM Application\*\*
-
-
-
-而不是完整的：
-
-
-
-> \*\*AI Agent\*\*
-
-
-
-真正的 `Agent.run()`、Task State、Trace、Tool Calling、Memory、RAG、Planner / Executor 等能力将在后续 Level 中逐步实现。
-
-
-
-\---
-
-
-
-\## Current Status
-
-
-
-\### Level 0
-
-
-
-```text
-
-COMPLETED
-
-```
-
-
-
-\### Level 1
-
-
-
-```text
-
-Final engineering acceptance in progress
-
-```
-
-
-
-Level 1 当前已完成：
-
-
-
-\* 明确业务任务
-
-\* Prompt 模块化
-
-\* Configuration
-
-\* LLM 调用层
-
-\* Structured Output
-
-\* Schema Validation
-
-\* Exception Boundary
-
-\* 最小 Observability
-
-\* pytest
-
-\* 6 个自动化测试
-
-\* Business Evaluation Cases
-
-
-
-最终 Git Baseline 建立后，Level 1 将正式标记为：
-
-
-
-```text
-
-COMPLETED
-
-```
-
-# ai-agent-practice
-learning
+- 当前项目状态：`PROJECT_STATE.md`
+- Level 4.6.6 历史报告：`AI_Agent_Level4.6.6_Architecture_Report.md`
+- Level 4.7 架构审核报告：`AI_Agent_Level4.7_Architecture_Audit_Report.md`
