@@ -38,6 +38,7 @@ AgentRuntime.run()
 | --- | --- |
 | `agent.py` | Agent 决策、Action 选择、Task/State/Trace 模型、状态迁移校验 |
 | `runtime.py` | Runtime 编排、Context/Memory、生命周期、恢复、统一执行分发 |
+| `application.py` | Application Composition Root，集中组装默认 Runtime 依赖 |
 | `runtime_protocols.py` | Agent、Planner、Executor、Context、Memory 的结构化协议 |
 | `execution_contract.py` | `ExecutionRequest` 与 `ExecutionResult` |
 | `agent_context.py` | Task Brief、Runtime Data、Memory Context、Context Snapshot |
@@ -87,6 +88,13 @@ AgentRuntime.run()
 - 更新本 README；
 - 新增 `PROJECT_STATE.md`；
 - 新增 `AI_Agent_Level4.7_Architecture_Audit_Report.md`。
+
+## Level 5 前置小修
+
+根据架构审核结果，进入 Level 5 前完成了两项轻量补强：
+
+1. 新增 `application.py`，让默认 CLI 通过 Composition Root 统一装配 Memory、Context 和 Runtime；
+2. 新增 `ARCHITECTURE_DECISION_RECORDS.md`，记录 Planner/Agent Action 向 Execution IR 的分阶段路线。
 
 ## Task 状态
 
@@ -175,3 +183,4 @@ Level 5 可优先考虑：
 - 当前项目状态：`PROJECT_STATE.md`
 - Level 4.6.6 历史报告：`AI_Agent_Level4.6.6_Architecture_Report.md`
 - Level 4.7 架构审核报告：`AI_Agent_Level4.7_Architecture_Audit_Report.md`
+- 架构决策记录：`ARCHITECTURE_DECISION_RECORDS.md`

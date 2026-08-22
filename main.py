@@ -3,12 +3,8 @@ from dotenv import load_dotenv
 from llm import LLMError, generate_text
 from prompts import TASK_BRIEF_SYSTEM_PROMPT
 from task_brief import TaskBriefError, parse_task_brief
-from agent import Agent, TaskStatus, create_task
-from context_builder import ContextBuilder
-from executor import Executor
-from planner import Planner
-from runtime import AgentRuntime
-from tools import create_default_tool_registry
+from agent import TaskStatus, create_task
+from application import create_application_runtime
 
 def main():
     load_dotenv()
@@ -45,14 +41,7 @@ def main():
         print("Task ID:", task.task_id)
         print("Initial status:", task.status.value)
 
-        tool_registry = create_default_tool_registry()
-
-        runtime = AgentRuntime(
-            agent=Agent(),
-            planner=Planner(),
-            executor=Executor(tool_registry=tool_registry),
-            context_builder=ContextBuilder(),
-        )
+        runtime = create_application_runtime()
 
         task = runtime.run(task)
         print("[INFO] AgentRuntime run finished.")

@@ -24,6 +24,11 @@ Level 4.7: READY_FOR_ARCHITECTURE_REVIEW
 
 这表示当前实现和测试已经达到本阶段审核条件，不表示项目已经具备完整生产系统能力。
 
+进入 Level 5 前的两个审核补强项已完成：
+
+- Application Composition Root；
+- Planner/Agent Action → Execution IR 演进路线记录。
+
 ## Git 基线
 
 Task 4 的最新实现提交：
@@ -51,15 +56,16 @@ Level 4.7 Task 5: document architecture and project state
 ## 当前架构边界
 
 ```text
-AgentRuntime
- ├── Agent Protocol
- ├── Planner Protocol
- ├── Executor Protocol
- ├── ContextBuilder Protocol
- ├── MemoryManager Protocol
- ├── ExecutionRequest / ExecutionResult
- ├── Task Lifecycle
- └── Trace
+Application Composition Root
+ └── AgentRuntime
+      ├── Agent Protocol
+      ├── Planner Protocol
+      ├── Executor Protocol
+      ├── ContextBuilder Protocol
+      ├── MemoryManager Protocol
+      ├── ExecutionRequest / ExecutionResult
+      ├── Task Lifecycle
+      └── Trace
 
 Agent
  ├── decide()
@@ -171,7 +177,9 @@ conda run -n ai-agent-lab python -m pytest -q
 
 1. `AI_Agent_Level4.7_Architecture_Audit_Report.md`；
 2. `README.md`；
-3. `runtime.py`；
-4. `agent.py`；
-5. `execution_contract.py`；
-6. `tests/`。
+3. `ARCHITECTURE_DECISION_RECORDS.md`；
+4. `application.py`；
+5. `runtime.py`；
+6. `agent.py`；
+7. `execution_contract.py`；
+8. `tests/`。
