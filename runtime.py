@@ -9,6 +9,11 @@ from agent import (
     create_trace_event,
 )
 from context_builder import ContextBuilder
+from execution_contract import (
+    ExecutionRequest,
+    ExecutionRequestKind,
+    ExecutionResult,
+)
 from runtime_protocols import (
     ActionAgentProtocol,
     ActionExecutorProtocol,
@@ -82,6 +87,35 @@ class AgentRuntime:
 
         raise AttributeError(
             "Executor must provide execute_plan() or execute()."
+        )
+
+    def execute_request(
+        self,
+        request: ExecutionRequest,
+    ) -> ExecutionResult:
+        """Dispatch an action or plan through one Runtime boundary."""
+        if request.kind == ExecutionRequestKind.ACTION:
+            if request.task is None:
+                raise ValueError(
+                    "Action execution requests require a task."
+                )
+
+            observation = self.execute_action(
+                request.task,
+                request.payload,
+            )
+            return ExecutionResult.from_observation(observation)
+
+        if request.kind == ExecutionRequestKind.PLAN:
+            result = self.execute_plan(request.payload)
+            return ExecutionResult(
+                ok=True,
+                data=result,
+                message="Plan execution completed.",
+            )
+
+        raise ValueError(
+            f"Unsupported execution request kind: {request.kind}"
         )
 
     def load_memory_context(self) -> dict:
@@ -227,6 +261,18 @@ class AgentRuntime:
             error,
         )
 
+    @staticmethod
+    def _observation_from_result(
+        result: ExecutionResult,
+    ) -> AgentObservation:
+        """Convert a normalized result to the existing Agent observation."""
+        return AgentObservation(
+            ok=result.ok,
+            message=result.message,
+            data=result.data,
+            waiting_for_confirmation=result.waiting_for_confirmation,
+        )
+
     def execute_action(
         self,
         task: AgentTask,
@@ -354,7 +400,10 @@ class AgentRuntime:
         )
 
         try:
-            observation = self.execute_action(task, action)
+            result = self.execute_request(
+                ExecutionRequest.for_action(task, action),
+            )
+            observation = self._observation_from_result(result)
         except Exception as error:
             task.observation = AgentObservation(
                 ok=False,
@@ -449,7 +498,9 @@ class AgentRuntime:
                 "AgentRuntime created a plan.",
             )
 
-            result = self.execute_plan(plan)
+            execution_result = self.execute_request(
+                ExecutionRequest.for_plan(plan),
+            )
 
             self.record_trace(
                 task,
@@ -457,8 +508,12 @@ class AgentRuntime:
                 "AgentRuntime finished plan execution.",
             )
 
-            self.complete_task(task, result)
-            return task if stateful_task else result
+            self.complete_task(task, execution_result.data)
+            return (
+                task
+                if stateful_task
+                else execution_result.data
+            )
 
         except Exception as error:
             if stateful_task and not getattr(task, "observation", None):

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
 
+from execution_contract import ExecutionRequest, ExecutionResult
+
 
 @runtime_checkable
 class TextGeneratorProtocol(Protocol):
@@ -83,6 +85,17 @@ class LegacyExecutorProtocol(Protocol):
     """Compatibility contract for older executors exposing ``execute``."""
 
     def execute(self, plan: Any) -> Any:
+        ...
+
+
+@runtime_checkable
+class ExecutionDispatcherProtocol(Protocol):
+    """Dispatch normalized action and plan requests."""
+
+    def execute_request(
+        self,
+        request: ExecutionRequest,
+    ) -> ExecutionResult:
         ...
 
 
