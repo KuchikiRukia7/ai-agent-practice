@@ -3,12 +3,13 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 from datetime import datetime, timezone
 from agent_context import AgentContext
 from llm import generate_text
 from prompts import TASK_EXECUTION_SYSTEM_PROMPT
+from runtime_protocols import TextGeneratorProtocol
 
 
 from tool_selection import select_tool
@@ -48,7 +49,7 @@ class AgentDecision:
 @dataclass
 class AgentAction:
     action_type: ActionType
-    payload: dict
+    payload: dict[str, Any]
 
 
 @dataclass
@@ -141,7 +142,7 @@ class AgentTask:
         self.state.trace = value
 
 
-def create_task(brief: dict) -> AgentTask:
+def create_task(brief: dict[str, Any]) -> AgentTask:
     return AgentTask(
         task_id=uuid4().hex,
         context=AgentContext(task_brief=brief),
@@ -153,7 +154,7 @@ class Agent:
 
     def __init__(
         self,
-        text_generator: Callable[[str, str], str] = generate_text,
+        text_generator: TextGeneratorProtocol = generate_text,
     ):
         self.text_generator = text_generator
 

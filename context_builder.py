@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any
 from context_policy import ContextPolicy
 from context_version import ContextVersionManager
@@ -14,7 +16,7 @@ class ContextBuilder:
 
     def __init__(
         self,
-        version_manager=None,
+        version_manager: ContextVersionManager | None = None,
         memory_retriever: MemoryRetriever | None = None,
 
     ):
@@ -29,7 +31,6 @@ class ContextBuilder:
         task_id: str,
         context: AgentContext,
         policy: ContextPolicy | None = None,
-
     ) -> ContextSnapshot:
         if policy is None:
             policy = ContextPolicy(
@@ -70,7 +71,6 @@ class ContextBuilder:
         task_brief: dict[str, Any],
         tools: list[Any],
         policy: ContextPolicy | None = None,
-
     ) -> ContextSnapshot:
 
         if policy is None:
@@ -112,8 +112,8 @@ class ContextBuilder:
 
     def build_memory_context(
         self,
-        task_brief: dict,
-    ) -> dict:
+        task_brief: dict[str, Any],
+    ) -> dict[str, Any]:
         """
         Retrieve relevant memories for task.
         """

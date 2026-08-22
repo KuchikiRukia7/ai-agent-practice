@@ -1,8 +1,13 @@
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 from plan import Plan, PlanStatus
 from plan_manager import PlanManager
-from tools import Tool, ToolRegistry
+from tools import Tool, ToolRegistry, ToolResult
+
+if TYPE_CHECKING:
+    from agent import AgentAction, AgentObservation
 
 
 class Executor:
@@ -33,7 +38,7 @@ class Executor:
         """Return whether this Executor has a tool catalog configured."""
         return self.tool_registry is not None
 
-    def execute_action(self, action) -> Any:
+    def execute_action(self, action: AgentAction) -> AgentObservation:
         """Execute a tool-call action and return an Agent observation."""
         from agent import ActionType, AgentObservation
 
@@ -125,8 +130,8 @@ class Executor:
 
     def execute_step(
         self,
-        step,
-    ):
+        step: Any,
+    ) -> ToolResult | None:
 
         if (
             self.tool_registry is None
@@ -153,8 +158,8 @@ class Executor:
 
     def execute_tool(
         self,
-        step,
-    ):
+        step: Any,
+    ) -> ToolResult:
         """
         Execute tool required by step.
         """

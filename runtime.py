@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, cast
 
 from agent import (
     ActionType,
@@ -9,17 +9,33 @@ from agent import (
     create_trace_event,
 )
 from context_builder import ContextBuilder
+from runtime_protocols import (
+    ActionAgentProtocol,
+    ActionExecutorProtocol,
+    AgentProtocol,
+    ExecutionContextBuilderProtocol,
+    LegacyExecutorProtocol,
+    MemoryManagerProtocol,
+    PlanExecutorProtocol,
+    PlannerProtocol,
+    ToolSelectionContextBuilderProtocol,
+)
 
 
 class AgentRuntime:
 
     def __init__(
         self,
-        agent: Any,
-        planner: Any,
-        executor: Any,
-        memory_manager: Any = None,
-        context_builder: Any = None,
+        agent: AgentProtocol,
+        planner: PlannerProtocol | None,
+        executor: (
+            ActionExecutorProtocol
+            | PlanExecutorProtocol
+            | LegacyExecutorProtocol
+            | None
+        ),
+        memory_manager: MemoryManagerProtocol | None = None,
+        context_builder: ExecutionContextBuilderProtocol | None = None,
     ) -> None:
         self.agent = agent
         self.planner = planner
@@ -47,7 +63,10 @@ class AgentRuntime:
         )
 
         if callable(execute_plan):
-            return execute_plan(plan)
+            return cast(
+                PlanExecutorProtocol,
+                self.executor,
+            ).execute_plan(plan)
 
         execute = getattr(
             self.executor,
@@ -56,7 +75,10 @@ class AgentRuntime:
         )
 
         if callable(execute):
-            return execute(plan)
+            return cast(
+                LegacyExecutorProtocol,
+                self.executor,
+            ).execute(plan)
 
         raise AttributeError(
             "Executor must provide execute_plan() or execute()."
@@ -111,7 +133,10 @@ class AgentRuntime:
         if not hasattr(task, "context"):
             return None
 
-        return self.context_builder.build_execution_context(
+        return cast(
+            ExecutionContextBuilderProtocol,
+            self.context_builder,
+        ).build_execution_context(
             task.task_id,
             task.context,
         )
@@ -138,7 +163,10 @@ class AgentRuntime:
 
         tools = list_tools()
 
-        return self.context_builder.build_tool_selection_context(
+        return cast(
+            ToolSelectionContextBuilderProtocol,
+            self.context_builder,
+        ).build_tool_selection_context(
             task.task_id,
             task.context.task_brief,
             tools,
@@ -225,7 +253,10 @@ class AgentRuntime:
                     "Executor must provide execute_action()."
                 )
 
-            observation = execute_action(action)
+            observation = cast(
+                ActionExecutorProtocol,
+                self.executor,
+            ).execute_action(action)
 
             if observation.waiting_for_confirmation:
                 task.status = TaskStatus.WAITING_FOR_CONFIRMATION
@@ -243,7 +274,10 @@ class AgentRuntime:
             )
 
         task.status = TaskStatus.READY
-        final_output = generate_response(
+        final_output = cast(
+            ActionAgentProtocol,
+            self.agent,
+        ).generate_response(
             task,
             execution_context=getattr(
                 task.context,
@@ -341,7 +375,10 @@ class AgentRuntime:
         list_tools = getattr(self.executor, "list_tools", None)
         available_tools = list_tools() if callable(list_tools) else []
 
-        action = self.agent.select_action(
+        action = cast(
+            ActionAgentProtocol,
+            self.agent,
+        ).select_action(
             task,
             decision,
             available_tools=available_tools,
